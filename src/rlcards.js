@@ -1,8 +1,8 @@
 'use strict';
-// Skerry Clash: the 64 cards. Data only; the rules that read it are in src/rl.js.
+// Skerry Clash: the 124 cards. Data only; the rules that read it are in src/rl.js.
 //
 // Two keepers' rocks face each other across a tidal race, each with its Great Light and two Lamp Towers. Each player
-// builds a deck of 8 from these 64 (src/rldeck.js), holds 4 in hand, and spends lamp oil (0 to 10, filling over
+// builds a deck of 8 from these 124 (src/rldeck.js), holds 4 in hand, and spends lamp oil (0 to 10, filling over
 // time) to send crews, crabs, the drowned and the birds across the two causeways, cast spells, or set down
 // buildings. Every card's name, unit and look comes from the Skerry Light world.
 //
@@ -48,6 +48,36 @@
 //              ramp       its damage climbs the longer it holds the same target: x1, then x3 after 2 s, x8 after 4 s
 //              oil        gives its owner 1 oil every ev seconds
 //              spawn may carry sn, how many come each time (1 if not given)
+// Added with the third set, 60 more (v254):
+//   troops:    tg 'air'   it goes only for flyers (and, like everything, the towers once nothing else is in sight)
+//              rage       below half its hit points it strikes 60% faster and moves 25% faster
+//              thorns     whoever strikes it up close takes th damage back
+//              siege      its blows do bx times the damage to buildings and towers
+//              stunhit    every nth blow stuns its target for st seconds
+//              swim       crosses the race anywhere: it needs no causeway
+//              sting      what its shot splashes takes ps a second for pd seconds more (it doesn't stack)
+//              armour     every hit on it does arm less (never less than a quarter of the hit)
+//              dig        (with anyw: it may be set down on either rock) comes up dig seconds later than a troop does
+//              volley     each shot goes at up to vn enemies in reach at once
+//              guard      friends within ar tiles take a quarter less damage
+//              reel       what its shot strikes is hauled reel tiles towards it
+//              knock      each blow throws a troop back kb tiles
+//              deathblast when it falls it bursts for bd in br tiles (towers half)
+//              brood      calls sn of the sp card to it every ev seconds
+//              fogaura    enemies within ar tiles are in fog: 45% slower moving and striking
+//              tw (on a troop) the fraction of its damage it deals to towers; fx the event its splash makes ('boom' if not given)
+//   spells:    bolts may carry st (the struck are stunned); a lob may carry pk (its shot's kind) and burn, bdur (the
+//              ground burns after, burn a second to walkers for bdur seconds)
+//              ward       your troops in r get a shell that soaks the next sh damage
+//              gust       dmg to the flyers in r only, and they're blown kb tiles back
+//              mark       enemy troops and buildings in r take mk more damage for dur seconds
+//              quake      for dur seconds: dmg a second to walkers in r (slowed too), bx times to buildings, tw to towers
+//              wicks      the caster's towers shoot half again as fast for dur seconds
+//              rise       for dur seconds one of the sp card's troops rises in r every ev seconds, for the caster
+//   buildings: anyw       it may be set down on either rock (not on a causeway)
+//              mine       can't be struck; the first enemy walker within rng sets it off: dmg in sp tiles, ground only
+//              heal       (on a building) mends friends within rng tiles hl a second
+//              rally, chain and tg 'air' work on a building as on a troop
 // A spawned unit that is not a card of its own (the Wreckers' Fire's wreckers) uses the card it names.
 
 const RL_SPD = { slow: 0.8, med: 1.1, fast: 1.5, vfast: 2.0 };
@@ -187,6 +217,130 @@ const RL_CARDS = [
     d: 'A squat stone fort with a gun on the roof. Shoots anything.' },
   { id: 'oilstore', n: 'Oil Store', cost: 6, type: 'building', hp: 1000, life: 70, dmg: 0, hit: 0, rng: 0, tg: 'ground', size: 0.85, ab: 'oil', ev: 8.5,
     d: 'A store of lamp oil: gives you one oil every 8.5 seconds while it stands.' },
+  // ---------- the third set: 60 more (v254) ----------
+  // troops
+  { id: 'sandhoppers', n: 'Sand Hoppers', cost: 1, type: 'troop', hp: 52, dmg: 48, hit: 1.0, rng: 0.5, spd: RL_SPD.vfast, tg: 'ground', cnt: 5, size: 0.2,
+    d: 'Five of them off the strandline, all jump and nip.' },
+  { id: 'lampboy', n: 'Lamp Boy', cost: 1, type: 'troop', hp: 230, dmg: 60, hit: 1.0, rng: 4.5, spd: RL_SPD.med, tg: 'any', cnt: 1, size: 0.32,
+    d: 'The keeper\'s boy, with a sling and a pocket of pebbles. He can hit a bird.' },
+  { id: 'tern', n: 'Tern', cost: 1, type: 'troop', hp: 190, dmg: 90, hit: 1.0, rng: 0.9, spd: RL_SPD.vfast, tg: 'any', air: true, cnt: 1, size: 0.26,
+    d: 'One sea swallow, all temper, stooping at anything that moves.' },
+  { id: 'cocklers', n: 'Cocklers', cost: 2, type: 'troop', hp: 430, dmg: 90, hit: 1.1, rng: 0.8, spd: RL_SPD.med, tg: 'ground', cnt: 2, size: 0.38,
+    d: 'Two cockle pickers off the sands, each with a rake.' },
+  { id: 'seaurchin', n: 'Sea Urchin', cost: 2, type: 'troop', hp: 1000, dmg: 55, hit: 1.3, rng: 0.7, spd: RL_SPD.slow, tg: 'ground', cnt: 1, size: 0.5, ab: 'thorns', th: 60,
+    d: 'All spines. Whoever strikes it up close takes 60 back.' },
+  { id: 'goose', n: 'Goose', cost: 2, type: 'troop', hp: 660, dmg: 100, hit: 1.0, rng: 0.8, spd: RL_SPD.fast, tg: 'ground', cnt: 1, size: 0.36, ab: 'rage',
+    d: 'A goose, and afraid of nothing. Hurt it and it only gets angrier.' },
+  { id: 'oystercatchers', n: 'Oystercatchers', cost: 2, type: 'troop', hp: 270, dmg: 110, hit: 1.1, rng: 0.9, spd: RL_SPD.fast, tg: 'ground', air: true, cnt: 2, size: 0.28,
+    d: 'Two pied birds with bills like chisels, for whatever is on the ground.' },
+  { id: 'shrimper', n: 'Shrimper', cost: 2, type: 'troop', hp: 620, dmg: 90, hit: 1.2, rng: 1.0, spd: RL_SPD.med, tg: 'ground', cnt: 1, sp: 1.2, size: 0.42,
+    d: 'Shoves a push-net before him, and everything in front goes into it.' },
+  { id: 'lurcher', n: 'Lurcher', cost: 2, type: 'troop', hp: 500, dmg: 100, hit: 0.7, rng: 0.7, spd: RL_SPD.vfast, tg: 'ground', cnt: 1, size: 0.34,
+    d: 'The wreckers\' dog. Nothing on the rock outruns it.' },
+  { id: 'sapper', n: 'Sapper', cost: 3, type: 'troop', hp: 950, dmg: 100, hit: 1.1, rng: 0.8, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.42, ab: 'siege', bx: 3,
+    d: 'A miner from the old fort with a pick. Three times the damage to buildings and towers.' },
+  { id: 'bellman', n: 'Bellman', cost: 3, type: 'troop', hp: 1150, dmg: 150, hit: 1.4, rng: 0.9, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.46, ab: 'stunhit', nth: 3, st: 1,
+    d: 'One of the Bellmen, with a handbell. Every third blow rings, and stuns for a second.' },
+  { id: 'tidewright', n: 'Tidewright', cost: 3, type: 'troop', hp: 820, dmg: 150, hit: 1.0, rng: 0.8, spd: RL_SPD.fast, tg: 'ground', cnt: 1, size: 0.4, ab: 'swim',
+    d: 'One breath, down, and up again. Swims the race anywhere, with no need of a causeway.' },
+  { id: 'apothecary', n: 'Apothecary', cost: 3, type: 'troop', hp: 560, dmg: 55, hit: 1.5, rng: 5, spd: RL_SPD.med, tg: 'ground', cnt: 1, sp: 1.3, size: 0.42, ab: 'sting', ps: 50, pd: 3, fx: 'burst',
+    d: 'Throws bottles from the dispensary. What they splash sickens, 50 a second for 3 seconds.' },
+  { id: 'icefolk', n: 'Ice-folk', cost: 3, type: 'troop', hp: 270, dmg: 90, hit: 1.7, rng: 5.5, spd: RL_SPD.med, tg: 'any', cnt: 3, size: 0.38,
+    d: 'Three from the Frozen Fjord with long muskets, firing by volley on the word.' },
+  { id: 'skua', n: 'Skua', cost: 3, type: 'troop', hp: 850, dmg: 185, hit: 1.0, rng: 0.9, spd: RL_SPD.vfast, tg: 'air', air: true, cnt: 1, size: 0.42,
+    d: 'The pirate of the air. It goes only for other flyers, and then the towers.' },
+  { id: 'shantyman', n: 'Shantyman', cost: 3, type: 'troop', hp: 900, dmg: 110, hit: 1.2, rng: 0.8, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.44, ab: 'rally',
+    d: 'Sings the time for the work. Friends within 4 tiles of him strike 30% faster.' },
+  { id: 'lampmoths', n: 'Lamp Moths', cost: 3, type: 'troop', hp: 140, dmg: 70, hit: 1.0, rng: 0.7, spd: RL_SPD.fast, tg: 'build', air: true, cnt: 5, size: 0.24,
+    d: 'Five great moths, drawn to any light. They go only for buildings and towers.' },
+  { id: 'garrison', n: 'Garrison Guard', cost: 3, type: 'troop', hp: 980, dmg: 140, hit: 1.2, rng: 0.8, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.46, ab: 'armour', arm: 30,
+    d: 'A breastplate and morion from the Spanish fort. Every blow on him does 30 less.' },
+  { id: 'tinner', n: 'Tinner', cost: 3, type: 'troop', hp: 950, dmg: 150, hit: 1.1, rng: 0.8, spd: RL_SPD.fast, tg: 'ground', cnt: 1, size: 0.42, ab: 'dig', anyw: 1, dig: 1, tw: 0.5,
+    d: 'A tin miner who comes up through the floor, on either rock. Weak against towers.' },
+  { id: 'greyseal', n: 'Grey Seal', cost: 4, type: 'troop', hp: 1800, dmg: 185, hit: 1.3, rng: 0.9, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.6, ab: 'swim',
+    d: 'A bull seal off the skerries. Swims the race wherever it likes.' },
+  { id: 'flenser', n: 'Flenser', cost: 4, type: 'troop', hp: 1400, dmg: 185, hit: 1.2, rng: 0.9, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.5, ab: 'rage',
+    d: 'A whaleman with a flensing knife. Below half his health he works much faster.' },
+  { id: 'duckfoot', n: "Duck's-Foot Gunner", cost: 4, type: 'troop', hp: 800, dmg: 135, hit: 1.5, rng: 4.5, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.42, ab: 'volley', vn: 4,
+    d: 'Four barrels splayed in a fan: a ball each for up to four of a crowd.' },
+  { id: 'lifeboatmen', n: 'Lifeboatmen', cost: 4, type: 'troop', hp: 560, dmg: 115, hit: 1.1, rng: 0.8, spd: RL_SPD.med, tg: 'ground', cnt: 3, size: 0.42, ab: 'shield', sh: 180,
+    d: 'Three of the lifeboat\'s crew. Their cork jackets take the first 180 damage each.' },
+  { id: 'coxswain', n: 'Coxswain', cost: 4, type: 'troop', hp: 1500, dmg: 160, hit: 1.2, rng: 0.9, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.48, ab: 'guard', ar: 3,
+    d: 'The one who brings the cutter home. Friends within 3 tiles of him take a quarter less harm.' },
+  { id: 'whaler', n: 'Whaler', cost: 4, type: 'troop', hp: 820, dmg: 185, hit: 1.7, rng: 5.5, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.44, ab: 'reel', reel: 2,
+    d: 'His iron has a line on it. What it sticks in is hauled two tiles towards him.' },
+  { id: 'stelmo', n: "St Elmo's Fire", cost: 4, type: 'troop', hp: 760, dmg: 130, hit: 1.2, rng: 3.5, spd: RL_SPD.med, tg: 'any', air: true, cnt: 1, size: 0.36, ab: 'chain', ch: 1,
+    d: 'Blue fire off a masthead, adrift. Its spark leaps on to one more.' },
+  { id: 'wrestler', n: 'Wrestler', cost: 4, type: 'troop', hp: 1600, dmg: 190, hit: 1.7, rng: 0.8, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.52, ab: 'knock', kb: 1.8,
+    d: 'A champion of the wrestling ring. Every hitch throws its man back nearly two tiles.' },
+  { id: 'bloater', n: 'The Bloater', cost: 4, type: 'troop', hp: 1550, dmg: 130, hit: 1.4, rng: 0.9, spd: RL_SPD.slow, tg: 'ground', cnt: 1, size: 0.6, ab: 'deathblast', bd: 420, br: 2.2,
+    d: 'A drowned man swollen with the sea. When he falls he bursts, for 420 all round.' },
+  { id: 'albatross', n: 'Albatross', cost: 5, type: 'troop', hp: 1150, dmg: 0, hit: 1.0, rng: 3.5, spd: RL_SPD.med, tg: 'ground', air: true, cnt: 1, size: 0.6, ab: 'heal', hl: 70,
+    d: 'Luck on the wing. It never strikes; friends within 3.5 tiles under it mend 70 a second.' },
+  { id: 'piper', n: 'Drowned Piper', cost: 5, type: 'troop', hp: 1100, dmg: 95, hit: 1.4, rng: 4, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.44, ab: 'brood', sp: 'drownedcrew', ev: 4.5, sn: 1,
+    d: 'Plays them up out of the water: one of the drowned rises beside him every 4.5 seconds.' },
+  { id: 'walrus', n: 'Walrus', cost: 5, type: 'troop', hp: 2600, dmg: 210, hit: 1.6, rng: 1.0, spd: RL_SPD.slow, tg: 'ground', cnt: 1, size: 0.8, ab: 'armour', arm: 35,
+    d: 'A bull walrus off the ice, a hand deep in blubber. Every blow on him does 35 less.' },
+  { id: 'freebooter', n: 'Freebooter', cost: 5, type: 'troop', hp: 1250, dmg: 160, hit: 1.2, rng: 4.5, spd: RL_SPD.med, tg: 'any', cnt: 1, size: 0.46, ab: 'volley', vn: 2,
+    d: 'A brace of pistols and a chart with an X on it. Shoots two at once, birds too.' },
+  { id: 'starlings', n: 'Murmuration', cost: 4, type: 'troop', hp: 95, dmg: 50, hit: 0.9, rng: 0.8, spd: RL_SPD.vfast, tg: 'any', air: true, cnt: 8, size: 0.2,
+    d: 'Eight starlings turning as one, over the race and on to anything.' },
+  { id: 'icebear', n: 'Ice Bear', cost: 6, type: 'troop', hp: 2700, dmg: 330, hit: 1.4, rng: 1.0, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.75, ab: 'leap', lp: 3,
+    d: 'Came south on the floes with the Ice-folk. Pounces on anything within 3 tiles.' },
+  { id: 'fieldgun', n: 'Field Gun', cost: 6, type: 'troop', hp: 1500, dmg: 520, hit: 3.0, rng: 6, spd: RL_SPD.slow, tg: 'ground', cnt: 1, sp: 1.6, size: 0.7,
+    d: 'The garrison\'s gun, wheeled by hand. Slow to load, and its shot bursts all round.' },
+  { id: 'drownedcaptain', n: 'Drowned Captain', cost: 6, type: 'troop', hp: 2300, dmg: 290, hit: 1.3, rng: 0.9, spd: RL_SPD.med, tg: 'ground', cnt: 1, size: 0.55, ab: 'revive',
+    d: 'His name is on the Bellmen\'s roll. Put him down and he gets up again, once.' },
+  { id: 'mastram', n: 'Mast Ram', cost: 6, type: 'troop', hp: 2700, dmg: 500, hit: 2.2, rng: 1.0, spd: RL_SPD.med, tg: 'build', cnt: 1, size: 0.8, ab: 'charge',
+    d: 'A wreck\'s mainmast slung between four wreckers. It runs only at buildings, and charges.' },
+  { id: 'fogkeeper', n: 'The Fog-Keeper', cost: 7, type: 'troop', hp: 3500, dmg: 270, hit: 1.6, rng: 1.0, spd: RL_SPD.slow, tg: 'ground', cnt: 1, size: 0.8, ab: 'fogaura', ar: 3,
+    d: 'The keeper of a dead light, fog pouring from his lamp-glass face. Enemies within 3 tiles move and strike slower.' },
+  { id: 'thunderhead', n: 'Thunderhead', cost: 7, type: 'troop', hp: 2500, dmg: 300, hit: 2.0, rng: 3.5, spd: RL_SPD.slow, tg: 'any', air: true, cnt: 1, sp: 1.3, size: 0.85, fx: 'bolt',
+    d: 'A black squall that drifts over the race under its own lightning. Each bolt bursts all round.' },
+  { id: 'oldkeel', n: 'The Old Keel', cost: 8, type: 'troop', hp: 6400, dmg: 420, hit: 2.0, rng: 1.1, spd: RL_SPD.slow, tg: 'build', cnt: 1, size: 1.0, ab: 'deathspawn', sp: 'drownedcrew', sn: 5,
+    d: 'A great crab built of the keels of old wrecks. It walks only at towers, and five of their dead come out of it when it falls.' },
+  // spells
+  { id: 'thunderclap', n: 'Thunderclap', cost: 2, type: 'spell', r: 2, dmg: 380, tw: 0.3, ab: 'bolts', k: 1, st: 1,
+    d: 'One bolt on the strongest enemy in the circle, and it stands stunned for a second.' },
+  { id: 'oilskins', n: 'Oilskins', cost: 2, type: 'spell', r: 2.5, dmg: 0, tw: 0, ab: 'ward', sh: 190,
+    d: 'Your troops in the circle pull on oilskins: each soaks the next 190 damage.' },
+  { id: 'squall', n: 'Squall', cost: 3, type: 'spell', r: 3.5, dmg: 380, tw: 0, ab: 'gust', kb: 3,
+    d: 'A squall out of nowhere. It strikes only what flies, and blows it back 3 tiles.' },
+  { id: 'wreckmark', n: "Wreckers' Mark", cost: 3, type: 'spell', r: 3.5, dmg: 0, tw: 0, ab: 'mark', dur: 8, mk: 0.4,
+    d: 'Chalked for the wreckers: enemies in the circle take 40% more harm for 8 seconds.' },
+  { id: 'groundswell', n: 'Ground Swell', cost: 3, type: 'spell', r: 3.5, dmg: 55, tw: 0.6, ab: 'quake', dur: 4, bx: 3.5,
+    d: 'The rock heaves for 4 seconds: walkers are slowed and shaken, and buildings take three and a half times.' },
+  { id: 'trimwicks', n: 'Trim the Wicks', cost: 3, type: 'spell', r: 1.5, dmg: 0, tw: 0, ab: 'wicks', dur: 8,
+    d: 'For 8 seconds your Lamp Towers and your Great Light shoot half again as fast.' },
+  { id: 'deadcalm', n: 'Dead Calm', cost: 4, type: 'spell', r: 3, dmg: 0, tw: 0, ab: 'stun', st: 3,
+    d: 'Not a breath of wind. Every enemy troop in the circle stands stock still for 3 seconds.' },
+  { id: 'carcass', n: 'Carcass Shot', cost: 4, type: 'spell', r: 2.5, dmg: 300, tw: 0.3, ab: 'lob', fl: 1.0, pk: 'carcass', burn: 70, bdur: 4,
+    d: 'An iron shell packed with pitch. It bursts, and the ground burns for 4 seconds after.' },
+  { id: 'springtide', n: 'Spring Tide', cost: 4, type: 'spell', r: 1.5, dmg: 200, tw: 0.25, ab: 'wave', len: 12, w: 6, kb: 3,
+    d: 'The whole race rises: a wave six tiles wide that carries walkers back three.' },
+  { id: 'anchordrop', n: 'Sheet Anchor', cost: 5, type: 'spell', r: 1.5, dmg: 1100, tw: 0.35, ab: 'lob', fl: 1.5, pk: 'anchor',
+    d: 'The biggest anchor aboard, let go from a great height. A small mark, and a heavy one.' },
+  { id: 'drownedtide', n: 'The Drowned Tide', cost: 5, type: 'spell', r: 2.5, dmg: 0, tw: 0, ab: 'rise', dur: 5, ev: 1, sp: 'drownedcrew',
+    d: 'For 5 seconds one of the drowned rises in the circle every second, wherever you put it.' },
+  // buildings
+  { id: 'breakwater', n: 'Breakwater', cost: 2, type: 'building', hp: 1900, life: 25, dmg: 0, hit: 0, rng: 0, tg: 'ground', size: 0.95,
+    d: 'A wall of stone and timber. It does nothing but stand in the way.' },
+  { id: 'seamine', n: 'Sea Mine', cost: 2, type: 'building', hp: 400, life: 45, dmg: 620, hit: 0, rng: 1.2, tg: 'ground', sp: 2, size: 0.5, ab: 'mine',
+    d: 'A horned iron mine, half buried. Nothing can strike it, and the first walker to come close sets it off.' },
+  { id: 'crabpots', n: 'Crab Pots', cost: 3, type: 'building', hp: 850, life: 30, dmg: 0, hit: 0, rng: 0, tg: 'ground', size: 0.85, ab: 'spawn', sp: 'shorecrabs', ev: 6, sn: 2,
+    d: 'A stack of pots, and never empty. Two shore crabs climb out every 6 seconds.' },
+  { id: 'musterdrum', n: 'Muster Drum', cost: 3, type: 'building', hp: 1000, life: 30, dmg: 0, hit: 0, rng: 0, tg: 'ground', size: 0.8, ab: 'rally',
+    d: 'Beats to quarters. Friends within 4 tiles of it strike 30% faster.' },
+  { id: 'sickbay', n: 'Sick Bay', cost: 3, type: 'building', hp: 1100, life: 30, dmg: 0, hit: 1, rng: 3.5, tg: 'ground', size: 0.9, ab: 'heal', hl: 85,
+    d: 'A surgeon\'s tent under a green lamp. Friends within 3.5 tiles mend 85 a second.' },
+  { id: 'puntgun', n: 'Punt Gun', cost: 3, type: 'building', hp: 950, life: 30, dmg: 290, hit: 2.4, rng: 7, tg: 'air', sp: 1.8, size: 0.85, fx: 'flak',
+    d: 'A fowler\'s gun as long as a boat. It fires only at what flies, and brings down the flock.' },
+  { id: 'wreckerslights', n: "Wreckers' Lights", cost: 3, type: 'building', hp: 1000, life: 12, dmg: 0, hit: 99, rng: 4.5, tg: 'ground', size: 0.7, ab: 'lure', anyw: 1,
+    d: 'A red lamp and a green on a pole. Set them down on either rock, and every walker within 4.5 tiles turns on them.' },
+  { id: 'carronade', n: 'Carronade', cost: 4, type: 'building', hp: 1400, life: 35, dmg: 330, hit: 1.9, rng: 4.5, tg: 'ground', sp: 1.5, size: 0.9,
+    d: 'A short fat gun for close work. Its grapeshot spreads all round where it lands.' },
+  { id: 'stormmast', n: 'Storm Mast', cost: 5, type: 'building', hp: 1500, life: 35, dmg: 115, hit: 1.2, rng: 6, tg: 'any', size: 0.85, ab: 'chain', ch: 2,
+    d: 'A topmast stepped in the rock, crackling. Its spark strikes anything, then leaps on to two more.' },
 ];
 // The champions (v204): three of the world's own, one at most in a deck (it takes one of the 8 places). A champion
 // is a troop (type 'troop', champ: its ability) with two differences: while it's on the field its card doesn't come

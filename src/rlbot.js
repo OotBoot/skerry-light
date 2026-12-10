@@ -24,7 +24,7 @@
 
 const RLB = { lv: { easy: { think: 1.6, react: 1.2, push: 9.6, slop: 1.6, rnd: 0.3, lead: 0, keep: 0 }, normal: { think: 0.85, react: 0.6, push: 8.2, slop: 0.8, rnd: 0.08, lead: 0.6, keep: 2 }, hard: { think: 0.45, react: 0.25, push: 8.2, slop: 0.35, rnd: 0, lead: 1, keep: 2 } }, S: [] };
 // the bot's decks: each has a big walker (or something that walks at towers), something for the air, a spell or two,
-// often a building, and cheap cycle cards. Half the time one of these, half the time one dealt from all 64 by role
+// often a building, and cheap cycle cards. Half the time one of these, half the time one dealt from all 124 by role
 // (rlBotDeal): a win condition, two that hit flyers, a spell that strikes, two cheap ones, maybe a building, then
 // anything to fill, kept to an average cost between 3 and 4.3.
 const RL_BOT_DECKS = [
@@ -38,12 +38,21 @@ const RL_BOT_DECKS = [
   ['mudlarks', 'petrel', 'grenadier', 'wreckerchief', 'smugglers', 'lampoil', 'cannonshot', 'mortar'],
   ['deckhand', 'siren', 'pressgang', 'krakenarm', 'stormcaller', 'whirlpool', 'flare', 'foghorn'],
   ['shorecrabs', 'rocketcrew', 'harpooner', 'shipwreck', 'burnlens', 'oilstore', 'flare', 'bilgerats'],
+  // (with the third set, v254)
+  ['sandhoppers', 'lampboy', 'garrison', 'icefolk', 'walrus', 'mastram', 'thunderclap', 'carronade'],
+  ['tern', 'goose', 'tidewright', 'greyseal', 'freebooter', 'icebear', 'squall', 'cannonshot'],
+  ['cocklers', 'lurcher', 'bellman', 'duckfoot', 'coxswain', 'oldkeel', 'oilskins', 'flare'],
+  ['lampboy', 'seaurchin', 'apothecary', 'skua', 'bloater', 'drownedcaptain', 'carcass', 'crabpots'],
+  ['sandhoppers', 'shrimper', 'sapper', 'whaler', 'lifeboatmen', 'fogkeeper', 'thunderclap', 'puntgun'],
+  ['oystercatchers', 'tinner', 'shantyman', 'stelmo', 'piper', 'starlings', 'powderkeg', 'stormmast'],
+  ['mudlarks', 'lampmoths', 'wrestler', 'flenser', 'albatross', 'fieldgun', 'groundswell', 'seamine'],
+  ['bilgerats', 'goose', 'harpooner', 'thunderhead', 'drownedtide', 'wreckmark', 'cannonshot', 'breakwater'],
 ];
 function rlBotDeal() {
   const all = RL_CARDS, pick = (L, out) => { L = L.filter(C => !out.includes(C.id)); return L.length ? L[(Math.random() * L.length) | 0].id : null; };
   const win = all.filter(C => C.type === 'troop' && (C.tg === 'build' && C.ab !== 'bomb' || C.hp * (C.cnt || 1) >= 2000));
   const air = all.filter(C => C.type !== 'spell' && C.tg === 'any' && C.dmg > 0 && C.ab !== 'burst');
-  const hit = all.filter(C => C.type === 'spell' && C.dmg > 0 && C.ab !== 'summon'), cheap = all.filter(C => C.type === 'troop' && C.cost <= 2);
+  const hit = all.filter(C => C.type === 'spell' && C.dmg > 0 && C.ab !== 'summon' && C.ab !== 'gust' && C.ab !== 'quake'), cheap = all.filter(C => C.type === 'troop' && C.cost <= 2);
   for (let tries = 0; tries < 60; tries++) {
     const d = [];
     const add = L => { const id = pick(L, d); if (id) d.push(id); };
@@ -60,16 +69,62 @@ function rlBotDeal() {
 }
 function rlBotDeck(lvl) {
   if (Math.random() < 0.5) return rlBotDeal();
-  const L = lvl === 'easy' ? RL_BOT_DECKS.filter((d, i) => i !== 4 && i !== 8) : RL_BOT_DECKS; return L[(Math.random() * L.length) | 0].slice();
+  const L = lvl === 'easy' ? RL_BOT_DECKS.filter((d, i) => i !== 4 && i !== 8 && i !== 12 && i !== 15) : RL_BOT_DECKS; return L[(Math.random() * L.length) | 0].slice();
 }
 function rlBotReset() { RLB.S = [0, 1].map(() => ({ t: 0.8 + Math.random() * 0.6, seen: new Map(), lane: -1, pushT: 0 })); }
 
 // a card's worth as a fighter: how much it can take and give, per oil
 function rlBotVal(C) { if (!C || C.type === 'spell') return 0; const n = C.cnt || 1, dps = C.hit ? C.dmg / C.hit * (C.ab === 'ramp' ? 3 : 1) : 0; return Math.sqrt(Math.max(1, (C.hp + (C.sh || 0)) * n) * Math.max(1, dps * n)); }
 // what a striking spell deals in all (Brine Rain and the Whirlpool deal theirs over time)
-function rlBotDmg(C) { return C.ab === 'dot' ? C.dmg * C.dur : C.ab === 'whirl' ? C.dmg * 2 * C.dur : C.dmg; }
+function rlBotDmg(C) { return C.ab === 'dot' || C.ab === 'quake' ? C.dmg * C.dur : C.ab === 'whirl' ? C.dmg * 2 * C.dur : C.dmg + (C.burn ? C.burn * (C.bdur || 4) * 0.5 : 0); }
 // the cards that don't fight a threat themselves: the Surgeon, the Oil Store
-const rlBotNoFight = C => C.ab === 'heal' || C.ab === 'oil' || C.ab === 'mend' || C.ab === 'haste';
+const rlBotNoFight = C => C.ab === 'heal' || C.ab === 'oil' || C.ab === 'mend' || C.ab === 'haste' || C.ab === 'mine';
+// The third set's cards that don't simply strike or fight (v254), for the bot in a duel and the bots for three alike
+// (everything here is in the arena's own coordinates). True when it has played one:
+//   a Squall where the most flyers are; a Dead Calm on a crowd close to its towers; the Wreckers' Mark on a crowd its
+//   own troops or towers are fighting; Oilskins on a band of its own that's in a fight; Trim the Wicks when a push is
+//   under its towers; the Drowned Tide at the foot of the rival's weakest tower, when it has oil to spare or troops
+//   there already; a Ground Swell on a building; and, with nothing coming, a Sea Mine laid before a Lamp Tower.
+function rlBotThird(side, hand, oil, foes, mine, known, quiet) {
+  const can = C => C && C.cost <= oil + 1e-6, near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r, worth = e => (RL_CARD[e.c].cost || 1) / (RL_CARD[e.c].cnt || 1) * Math.min(1, e.hp / Math.max(1, e.max) + 0.25);
+  const myT = RL.T.filter(t => t.side === side && t.hp > 0), thT = RL.T.filter(t => t.side !== side && t.hp > 0 && (!RL.n3 || RL.alive[t.side]));
+  const clump = (C, ok) => { let best = null, bv = 0; for (const u of foes) { if (!known(u) || !ok(u)) continue; let v = 0; for (const e of foes) if (ok(e) && near(e, u, C.r * 0.9)) v += worth(e); if (v > bv) { bv = v; best = u; } } return [best, bv]; };
+  for (const C of hand) {
+    if (!can(C)) continue;
+    if (C.ab === 'gust') { const [u, v] = clump(C, e => e.air); if (u && v >= C.cost * 0.8 && rlPlay(side, C.id, u.x, u.y)) return true; }
+    else if (C.ab === 'stun' && !C.dmg) { const [u, v] = clump(C, e => !e.bld && myT.some(t => near(t, e, 9))); if (u && v >= C.cost * 1.15 && rlPlay(side, C.id, u.x, u.y)) return true; }
+    else if (C.ab === 'mark') { const [u, v] = clump(C, e => myT.some(t => near(t, e, 7.5)) || mine.some(f => !f.bld && near(f, e, 5))); if (u && v >= C.cost * 1.6 && rlPlay(side, C.id, u.x, u.y)) return true; }
+    else if (C.ab === 'ward') {
+      let best = null, bv = 0;
+      for (const u of mine) { if (u.bld || !(foes.some(e => near(e, u, 6)) || thT.some(t => near(t, u, 8.5)))) continue; let v = 0; for (const f of mine) if (!f.bld && !(f.sh > 0) && near(f, u, C.r * 0.9)) v += Math.min(C.sh, f.max); if (v > bv) { bv = v; best = u; } }
+      if (best && bv >= C.sh * 2.5 && rlPlay(side, C.id, best.x, best.y)) return true;
+    }
+    else if (C.ab === 'wicks') { const t = myT.find(t => foes.filter(e => !e.bld && near(e, t, 7.5)).reduce((a, e) => a + e.hp, 0) >= 1000); if (t && !(RL.tws && RL.tws[side] > 0) && rlPlay(side, C.id, t.x, t.y)) return true; }
+    else if (C.ab === 'rise') {
+      const t = thT.slice().sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (!t) continue;
+      const there = mine.filter(f => !f.bld && near(f, t, 6)).reduce((a, f) => a + f.hp, 0), g = myT.find(q => q.k === 'great') || myT[0] || { x: 9, y: 16 }, d = Math.hypot(g.x - t.x, g.y - t.y) || 1;
+      if ((oil >= (quiet ? 7.5 : 9) || there >= 500) && rlPlay(side, C.id, t.x + (g.x - t.x) / d * (t.r + 1.2), t.y + (g.y - t.y) / d * (t.r + 1.2))) return true;
+    }
+    else if (C.ab === 'quake') { const b = foes.filter(e => e.bld && !(e.cloak > 0) && known(e) && e.hp >= 500).sort((a, c) => c.hp - a.hp)[0]; if (b && rlPlay(side, C.id, b.x, b.y)) return true; }
+    else if (C.ab === 'heal' && C.type === 'building' && !mine.some(u => u.c === C.id)) {
+      // (a Sick Bay among its own hands where they stand near one of its towers, two of them or more and one hurt or fought)
+      const G = mine.filter(f => !f.bld && !f.air && myT.some(t => near(t, f, 8))); let best = null, bv = 0;
+      for (const u of G) { const N = G.filter(f => near(f, u, C.rng * 0.8)), v = N.length >= 2 && N.some(f => f.hp < f.max * 0.8 || foes.some(e => near(e, f, 6))) ? N.reduce((a, f) => a + f.max, 0) : 0; if (v > bv) { bv = v; best = u; } }
+      if (best && bv >= 1400) { const g = myT.find(q => q.k === 'great') || myT[0], d = g ? Math.hypot(g.x - best.x, g.y - best.y) || 1 : 1; for (const k of [1.4, 2.4, 0.4]) if (rlPlay(side, C.id, best.x + (g ? (g.x - best.x) / d * k : 0), best.y + (g ? (g.y - best.y) / d * k : 0))) return true; }
+    }
+    else if (C.dig) {
+      // (a Tinner dug up beside the rival's weaker Lamp Tower, on the side away from its Great Light, once its own
+      // hands are already at that tower to take the shot for him)
+      const t = thT.filter(t => t.k === 'lamp').sort((a, b) => a.hp - b.hp)[0] || thT[0], g = t && (thT.find(q => q.k === 'great' && q.side === t.side) || t);
+      if (t && mine.some(f => !f.bld && f.hp >= 500 && near(f, t, 6.5))) { const d = Math.hypot(t.x - g.x, t.y - g.y) || 1, k = t.r + 1; if (rlPlay(side, C.id, t.x + (g === t ? k : (t.x - g.x) / d * k), t.y + (g === t ? 0 : (t.y - g.y) / d * k)) || rlPlay(side, C.id, t.x + (t.x < 9 ? k : -k), t.y)) return true; }
+    }
+    else if (C.ab === 'mine' && quiet && oil >= 6 && mine.filter(u => u.c === C.id).length < 2) {
+      const L = myT.filter(t => t.k === 'lamp'), t = L[(Math.random() * L.length) | 0], e = t && thT.slice().sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+      if (t && e) { const d = Math.hypot(e.x - t.x, e.y - t.y) || 1, k = t.r + 1.6 + Math.random() * 1.6; if (rlPlay(side, C.id, t.x + (e.x - t.x) / d * k + (Math.random() - 0.5), t.y + (e.y - t.y) / d * k)) return true; }
+    }
+  }
+  return false;
+}
 function rlBotTick(dt, side) {
   side = side === 0 ? 0 : 1;
   if (!RLB.S[side]) rlBotReset();
@@ -77,7 +132,7 @@ function rlBotTick(dt, side) {
   B.t -= dt; if (B.t > 0) return; B.t = L.think * (0.8 + Math.random() * 0.4);
   if (typeof rlBotChamp === 'function' && rlBotChamp(side, L)) return;   // (its champion's ability, src/rlchamp.js)
   const fy = y => side ? RLC.H - y : y, oil = RL.oil[side], hand = RL.hand[side].map(c => RL_CARD[c]).filter(Boolean), can = C => C && C.cost <= oil + 1e-6;
-  const foes = RL.U.filter(u => u.side !== side && u.hp > 0), mine = RL.U.filter(u => u.side === side && u.hp > 0);
+  const foes = RL.U.filter(u => u.side !== side && u.hp > 0 && !(u.cloak > 100)), mine = RL.U.filter(u => u.side === side && u.hp > 0);   // (a Sea Mine can't be struck: it isn't looked at)
   const jit = v => v + (Math.random() - 0.5) * 2 * L.slop;
   const play = (C, x, y) => { x = Math.max(0.6, Math.min(RLC.W - 0.6, x)); for (let k = 0; k < 6; k++) { const yy = fy(Math.max(0.6, Math.min(RLC.R0 - 0.3, y - k * 0.6))); if (rlPlay(side, C.id, x, yy)) return true; } return false; };
   // a reaction time: a threat must have been seen for a moment before it's answered
@@ -92,9 +147,9 @@ function rlBotTick(dt, side) {
     const near = mine.filter(u => !u.bld && rlLaneOf(u.x) === lane && fy(u.y) < RLC.R1 + 2).reduce((a, u) => a + u.hp, 0);
     if (w > near * 0.7) {
       const cx = T.reduce((a, u) => a + u.x, 0) / T.length, cy = Math.min(...T.map(u => fy(u.y)));
-      let opts = hand.filter(C => can(C) && C.type !== 'spell' && !rlBotNoFight(C) && (!air || C.tg === 'any' && C.dmg > 0));
-      if (air && !opts.length) opts = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0 && C.ab !== 'wave' && C.ab !== 'pull' && C.ab !== 'whirl');
-      if (!air) opts = opts.filter(C => C.tg !== 'build' || T.length === 1 && T[0].bld);
+      let opts = hand.filter(C => can(C) && C.type !== 'spell' && !rlBotNoFight(C) && (!air || (C.tg === 'any' || C.tg === 'air') && C.dmg > 0));
+      if (air && !opts.length) opts = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0 && C.ab !== 'wave' && C.ab !== 'pull' && C.ab !== 'whirl' && C.ab !== 'quake' && !C.burn && !(C.ab === 'gust' && !T.every(u => u.air)));
+      if (!air) opts = opts.filter(C => C.tg !== 'air' && (C.tg !== 'build' || T.length === 1 && T[0].bld));
       if (opts.length) {
         let C = Math.random() < L.rnd ? opts[(Math.random() * opts.length) | 0] : opts.sort((a, b) => rlBotVal(b) / b.cost - rlBotVal(a) / a.cost + (a.cost - b.cost) * (w > 1500 ? -0.4 : 0.15))[0];
         if (C.type === 'spell') { if (rlPlay(side, C.id, cx, fy(cy))) return; }
@@ -109,14 +164,15 @@ function rlBotTick(dt, side) {
   }
   // ---- 2. a spell on a clump (a Tide Pull or a Whirlpool only on walkers, which they drag; the haar on a crowd
   // coming at me)
-  const spells = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0);
+  const spells = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0 && C.ab !== 'gust');
   for (const C of spells.concat(hand.filter(C => can(C) && C.ab === 'haar'))) {
     let best = null, bv = 0;
     const D = C.ab === 'haar' ? 400 : rlBotDmg(C), walk = C.ab === 'pull' || C.ab === 'whirl';
     for (const u of foes) {
       if (!known(u) || (C.ab === 'haar' && (u.bld || fy(u.y) > RLC.R1 + 1))) continue;
       const lead = C.ab === 'lob' ? (C.fl || 1) * L.lead : 0, ux = u.x + (u.x - (u.px == null ? u.x : u.px)) / RLC.DT * lead, uy = u.y + (u.y - (u.py == null ? u.y : u.py)) / RLC.DT * lead;
-      let v = 0; for (const e of foes) if (Math.hypot(e.x - ux, e.y - uy) <= C.r * 0.9) v += Math.min(e.hp, D) * (RL_CARD[e.c].cost || 1) / Math.max(1, e.max) * (walk && (e.air || e.bld) ? 0.4 : 1);
+      let v = 0; for (const e of foes) if (Math.hypot(e.x - ux, e.y - uy) <= C.r * 0.9) v += Math.min(e.hp, D) * (RL_CARD[e.c].cost || 1) / Math.max(1, e.max) * (walk && (e.air || e.bld) ? 0.4 : 1) * ((C.ab === 'quake' || C.burn) && e.air ? 0 : 1);
+      if (C.ab === 'bolts' && C.k === 1) v = Math.min(u.hp, D) * (RL_CARD[u.c].cost || 1) / Math.max(1, u.max) * 1.6;   // (a Thunderclap strikes one)
       if (v > bv) { bv = v; best = [ux, uy]; }
     }
     const worth = C.ab === 'bolts' ? C.cost * 0.75 : C.ab === 'haar' ? C.cost * 1.3 : C.cost * 0.9;
@@ -127,6 +183,8 @@ function rlBotTick(dt, side) {
     const t = RL.T.filter(t => t.side !== side && t.hp > 0 && t.hp <= rlBotDmg(C) * C.tw).sort((a, b) => a.hp - b.hp)[0];
     if (t && rlPlay(side, C.id, t.x, t.y)) return;
   }
+  // ---- 3a. the third set's own tricks (rlBotThird)
+  if (rlBotThird(side, hand, oil, foes, mine, known, !threat.length)) return;
   // ---- 3b. help my own: Lamp Oil where my fighters are hurt, Fair Wind on a push that has reached the far bank
   for (const C of hand.filter(C => can(C) && (C.ab === 'mend' || C.ab === 'haste'))) {
     let best = null, bv = 0;
@@ -189,6 +247,11 @@ function rlBotTick(dt, side) {
   // ---- 5. never waste oil
   if (oil >= 9.7) {
     const C = hand.filter(C => can(C) && C.type === 'troop' && C.ab !== 'heal').sort((a, b) => a.cost - b.cost)[0];
-    if (C) play(C, jit(Math.random() < 0.5 ? 6 : 12), 2);
+    if (C) { play(C, jit(Math.random() < 0.5 ? 6 : 12), 2); return; }
+    // (a hand with no troop in it: a building at the back, else a striking spell on the rival's weakest tower)
+    const Bd = hand.filter(C => can(C) && C.type === 'building').sort((a, b) => a.cost - b.cost)[0];
+    if (Bd && play(Bd, jit(Math.random() < 0.5 ? 6 : 12), 6)) return;
+    const Sp = hand.filter(C => can(C) && C.type === 'spell' && C.dmg * C.tw > 0).sort((a, b) => a.cost - b.cost)[0], t = RL.T.filter(t => t.side !== side && t.hp > 0).sort((a, b) => a.hp - b.hp)[0];
+    if (Sp && t) rlPlay(side, Sp.id, t.x, t.y);
   }
 }

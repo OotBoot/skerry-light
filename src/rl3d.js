@@ -23,6 +23,14 @@
 // gale. A shooter's gun kicks when its shot appears. Unknown cards fall back to a plain figure, unknown kinds to nothing.
 // The resolution follows the frame rate as in src/golf3d.js, and the battery saver caps it (src/power.js).
 
+// The third set (v254): its models and their own motions are in src/rlset3a.js to src/rlset3d.js, which fill these two
+// by card id: RL3_MODELS[id] = TR => a model (as rl3dBuild's: facing +z, parts named, a ring or a disc in the side's
+// colour TR; set g.userData.noring = 1 on a creature too big for the ring on the ground), and RL3_ANIM[id] =
+// (u, H, x, y, t, dt, walk, hit, pulse) => {} for anything the named parts don't already do (H.P the parts by name).
+// Here: a swimmer rides low in the race, a Tinner comes up in a spray of dirt, the rings round a Coxswain and the
+// Fog-Keeper, a raging, marked, sickened or oilskinned unit shows it now and then; the shots bottle, anchor and
+// carcass; the zones fire, quake and rise; the events gust, ward, flak and mark.
+var RL3_MODELS = {}, RL3_ANIM = {};
 const RL3 = { ok: false, r: null, scene: null, cam: null, units: new Map(), dying: [], shots: new Map(), zones: new Map(), towers: [], protos: {}, t: 0, seen: 0, ghost: null, zone: null, zoneKey: '', fxq: [], parts: [], rings: [], bolts: [], arcs: [], words: [], props: [] };
 const RL_G0 = 0.6;   // (the height of the rocks' tops and the causeways above the sea)
 const rv = (x, y, h) => new THREE.Vector3(x - 9, h || 0, 16 - y);
@@ -525,7 +533,8 @@ function rl3dBuild(c, trim) {
       return g;
     }
   }
-  return rl3dBuild2(c, TR) || (typeof rlChampModel === 'function' && rlChampModel(c, TR)) || rlPerson({ coat: 0x6a6a6a, trim: TR });
+  let m3 = null; if (RL3_MODELS[c]) { try { m3 = RL3_MODELS[c](TR); } catch (e) { console.error('model ' + c, e); } }
+  return rl3dBuild2(c, TR) || m3 || (typeof rlChampModel === 'function' && rlChampModel(c, TR)) || rlPerson({ coat: 0x6a6a6a, trim: TR });
 }
 // the second 32's models (v200), built as the first: facing +z, a person about a tile high, trim the side's colour.
 // A model drawn at its natural size and then shrunk or grown sits in a group of its own (rlWrap), so the placement
@@ -747,9 +756,9 @@ function rl3dUnitNew(u) {
   if (u.c === 'fogwraith') m.traverse(o => { if (o.material && o.material.transparent) o.material = o.material.clone(); });
   g.add(m); RL3.scene.add(g);
   const sz = C.size || 0.4, sh = rlAdd(RL3.scene, new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: rlTex('shadow'), transparent: true, depthWrite: false }), null, [-Math.PI / 2, 0, 0], sz * 1.5);
-  const ring = C.type === 'building' || ['hermit', 'kelp', 'crabking', 'keelback', 'shorecrabs', 'fogwraith', 'crabmother', 'krakenarm'].includes(u.c) ? null : rlAdd(g, new THREE.RingGeometry(sz * 0.8, sz * 0.98, 20), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), [0, 0.03, 0], [-Math.PI / 2, 0, 0]);
+  const ring = C.type === 'building' || ['hermit', 'kelp', 'crabking', 'keelback', 'shorecrabs', 'fogwraith', 'crabmother', 'krakenarm'].includes(u.c) || m.userData.noring ? null : rlAdd(g, new THREE.RingGeometry(sz * 0.8, sz * 0.98, 20), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), [0, 0.03, 0], [-Math.PI / 2, 0, 0]);
   const H = { g, m, sh, ring, P: rl3dParts(m), ph: Math.random() * 6, bar: null, sz, air: !!C.air, hpLast: u.hp, flash: 0, rise: u.dep > 0 ? 0 : 1, C, kick: 0 };
-  if (C.ab === 'rally') { H.aura = rlAdd(RL3.scene, rlGeo('auraRing', () => new THREE.RingGeometry(0.95, 1, 64)), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide }), null, [-Math.PI / 2, 0, 0], 4); H.aura.renderOrder = 3; }
+  if (C.ab === 'rally' || C.ab === 'guard' || C.ab === 'fogaura') { H.auraR = C.ab === 'rally' ? 4 : C.ar || 3; H.aura = rlAdd(RL3.scene, rlGeo('auraRing', () => new THREE.RingGeometry(0.95, 1, 64)), new THREE.MeshBasicMaterial({ color: C.ab === 'rally' ? 0xffd070 : C.ab === 'guard' ? 0x8ac0ff : 0xdfe8f0, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide }), null, [-Math.PI / 2, 0, 0], H.auraR); H.aura.renderOrder = 3; }
   return H;
 }
 
@@ -802,7 +811,12 @@ function rl3dFx() {
     else if (f.k === 'burst') { const r = f.r || 1.5, h = 1.7; rl3dPart(true, P(h), { s0: r * 1.4, s1: r * 3, life: 0.4, col: 0xc8ff90 }); rl3dPart(true, P(h), { s0: r, s1: 0.2, life: 0.6, col: 0xffffe0 }); rl3dRing(P(0.06), r, 0xb8ff80, 0.55, 0.8); for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, e = Math.random() * 2; rl3dPart(true, P(h), { v: [Math.cos(a) * 3, e - 0.5, Math.sin(a) * 3], g: 3, s0: 0.25, s1: 0.04, life: 0.6, col: 0xd8ffb0, drag: 1.5 }); } }
     else if (f.k === 'summon') { rl3dHulk(f.x, f.y, f.side); rl3dRing(P(0.06), (f.r || 2.5) + 0.3, mineCol, 0.8, 0.6); }
     else if (f.k === 'spin') { const r = f.r || 1.6; rl3dRing(P(0.5), r, 0xd8d8e0, 0.35, 0.6); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; rl3dPart(false, rv(f.x + Math.cos(a) * r * 0.8, f.y + Math.sin(a) * r * 0.8, RL_G0 + 0.2), { v: [-Math.sin(a) * 2, 0.3, -Math.cos(a) * 2], s0: 0.2, s1: 0.45, life: 0.4, col: 0xc8b898, op: 0.55, drag: 2 }); } }
-    else if (f.k === 'spell' && C && ['mend', 'haste', 'dot', 'whirl', 'pull'].includes(C.ab)) { const col = { mend: 0xd8e070, haste: 0xe8f4ff, dot: 0x8ab0d0, whirl: 0x5ab0c0, pull: 0x9ad8e0 }[C.ab]; rl3dRing(P(0.06), (C.r || 3), col, 0.6, 0.7); }
+    else if (f.k === 'spell' && C && ['mend', 'haste', 'dot', 'whirl', 'pull', 'quake', 'rise'].includes(C.ab)) { const col = { mend: 0xd8e070, haste: 0xe8f4ff, dot: 0x8ab0d0, whirl: 0x5ab0c0, pull: 0x9ad8e0, quake: 0xa89878, rise: 0x60c890 }[C.ab]; rl3dRing(P(0.06), (C.r || 3), col, 0.6, 0.7); if (C.ab === 'quake') RL3.shake = Math.max(RL3.shake || 0, 0.3); }
+    // the third set's events (v254)
+    else if (f.k === 'gust') { const r = f.r || 3.5, g = RL.T.find(q => q.side === f.side && q.k === 'great'), gx = g ? g.x : 9, gy = g ? g.y : 16, d = Math.hypot(f.x - gx, f.y - gy) || 1, dx = (f.x - gx) / d, dy = (f.y - gy) / d; rl3dRing(P(2.4), r, 0xe8f4ff, 0.6, 0.7); rl3dRing(P(0.06), r, 0xe8f4ff, 0.5, 0.35); for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r; rl3dPart(true, rv(f.x + Math.cos(a) * q, f.y + Math.sin(a) * q, RL_G0 + 1.6 + Math.random() * 1.6), { v: [dx * 7, 0, -dy * 7], s0: 0.5, s1: 0.08, life: 0.5, col: 0xf0f8ff, op: 0.9, delay: Math.random() * 0.15 }); } }
+    else if (f.k === 'ward') { const r = f.r || 2.5, wicks = C && C.ab === 'wicks', col = wicks ? 0xffd070 : 0x9ad0ff; rl3dRing(P(0.06), r, col, 0.8, 0.8); rl3dRing(P(0.06), r * 0.6, col, 0.6, 0.5, false, 0.1); for (let i = 0; i < (wicks ? 8 : 12); i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r; rl3dPart(true, rv(f.x + Math.cos(a) * q, f.y + Math.sin(a) * q, RL_G0 + (wicks ? 2.5 : 0.3)), { v: [0, 1.2 + Math.random(), 0], s0: 0.34, s1: 0.05, life: 0.8, col, delay: i * 0.03 }); } }
+    else if (f.k === 'flak') { const r = f.r || 1.8; for (let i = 0; i < 7; i++) { const a = Math.random() * 6.283, q = Math.random() * r * 0.8; rl3dPart(false, rv(f.x + Math.cos(a) * q, f.y + Math.sin(a) * q, RL_G0 + 2.2 + Math.random() * 0.8), { v: [Math.cos(a) * 0.5, 0.3, Math.sin(a) * 0.5], s0: 0.35, s1: 0.9, life: 0.7, col: 0x4a4644, op: 0.7 }); } rl3dPart(true, P(2.5), { s0: r * 1.2, s1: r * 2.2, life: 0.25, col: 0xffe0a0 }); for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283; rl3dPart(true, P(2.5), { v: [Math.cos(a) * 3, (Math.random() - 0.5) * 2, Math.sin(a) * 3], s0: 0.18, s1: 0.03, life: 0.35, col: 0xffc060 }); } }
+    else if (f.k === 'mark') { const r = f.r || 3.5; rl3dRing(P(0.06), r, 0xff3040, 0.7, 0.8, true); rl3dRing(P(0.06), r, 0xff3040, 0.9, 0.5); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; rl3dPart(true, rv(f.x + Math.cos(a) * r * 0.8, f.y + Math.sin(a) * r * 0.8, RL_G0 + 2.2), { v: [0, -3, 0], s0: 0.3, s1: 0.06, life: 0.6, col: 0xff4050, delay: i * 0.02 }); } }
     else if (f.k === 'champ') { if (typeof rlChampFx === 'function') rlChampFx(f, P, smoke, sparks); }
     else if (f.k === 'go') {}
   }
@@ -897,6 +911,9 @@ function rl3dDraw(dt) {
     H.g.position.copy(rv(x, y, RL_G0 + fly * (H.air ? rise : 1) - (1 - rise) * (H.air ? 0 : 0.35)));
     H.m.rotation.y = Math.PI - (u.face || 0); H.g.scale.setScalar(k); H.g.visible = u.id !== fpHide && !(fpHide && H.g.position.distanceToSquared(RL3.cam.position) < 0.8);   // (first person: nothing drawn right in your eyes)
     H.sh.position.copy(rv(x, y, RL_G0 + 0.015)); H.sh.scale.setScalar(H.sz * (H.air ? 1.1 : 1.5)); H.sh.material.opacity = H.air ? 0.5 : 1;
+    // (the third set: a swimmer in the race rides low, with a wake; a Tinner throws up dirt as he comes)
+    if (C.ab === 'swim') { const wet = typeof rlInRace === 'function' && rlInRace(x, y); H.wet = (H.wet || 0) + ((wet ? 1 : 0) - (H.wet || 0)) * Math.min(1, dt * 6); H.g.position.y -= H.wet * (RL_G0 + H.sz * 0.55); H.sh.visible = !wet; if (H.ring) H.ring.visible = !wet; if (wet && Math.random() < dt * 10) rl3dPart(false, rv(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.5, 0.12), { v: [0, 0.5, 0], s0: 0.2, s1: 0.5, life: 0.5, col: 0xe8f8f8, op: 0.7 }); }
+    if (C.dig && u.dep > 0 && Math.random() < dt * 22) { const a = Math.random() * 6.283; rl3dPart(false, rv(x, y, RL_G0 + 0.1), { v: [Math.cos(a) * 1.3, 1.6 + Math.random() * 1.6, Math.sin(a) * 1.3], g: 8, s0: 0.22, s1: 0.3, life: 0.6, col: 0x6a5a48, op: 0.9 }); }
     // walk, strike, idle
     const P = H.P, walk = u.st === 'walk', hit = u.st === 'hit', spd = (C.spd || 1) * (u.slow || u.fog ? 0.6 : 1) * (u.chg ? 2 : 1);
     if (walk) H.ph += dt * spd * 7; else H.ph += dt * 2;
@@ -953,8 +970,8 @@ function rl3dDraw(dt) {
     let s = RL3.shots.get(p.id);
     if (!s) s = rl3dShotNew(p);
     const f = Math.min(1, p.t / p.dur), T = p.tg ? (RL.U.find(u => u.id === p.tg) || RL.T.find(q => q.id === p.tg)) : null;
-    const ground = p.k === 'grenade' || p.k === 'mortar', th = ground ? 0.3 : T && T.air ? 2.6 : T && T.k ? 2.2 : 0.7, h0 = p.h || (p.k === 'lob' || p.k === 'keg' ? 3 : p.k === 'mortar' ? 1.0 : 0.9);
-    const arc = { lob: 7, keg: 8, oil: 1.6, lantern: 2, ball: 0.5, stone: 0.4, flare: 0.6, grenade: 3.2, mortar: 9, net: 1.6, herring: 0.5, song: 0.2 }[p.k] || 0;
+    const ground = p.k === 'grenade' || p.k === 'mortar', th = ground ? 0.3 : T && T.air ? 2.6 : T && T.k ? 2.2 : 0.7, h0 = p.h || (RL_LOB[p.k] ? 3 : p.k === 'mortar' ? 1.0 : 0.9);
+    const arc = { anchor: 10, carcass: 7, bottle: 1.8, lob: 7, keg: 8, oil: 1.6, lantern: 2, ball: 0.5, stone: 0.4, flare: 0.6, grenade: 3.2, mortar: 9, net: 1.6, herring: 0.5, song: 0.2 }[p.k] || 0;
     const x = p.sx + (p.tx - p.sx) * f, y = p.sy + (p.ty - p.sy) * f, h = h0 + (th - h0) * f + arc * 4 * f * (1 - f);
     const pos = rv(x, y, RL_G0 + h);
     if (s.last) { const d = pos.clone().sub(s.last); if (d.lengthSq() > 1e-6) s.g.lookAt(pos.clone().add(d)); }
@@ -967,6 +984,8 @@ function rl3dDraw(dt) {
     else if (p.k === 'gale' && Math.random() < 0.6) rl3dPart(false, pos, { v: [0, 0.2, 0], s0: 0.25, s1: 0.5, life: 0.3, col: 0xf0f8ff, op: 0.5 });
     else if ((p.k === 'bolt2' || p.k === 'song') && Math.random() < 0.6) rl3dPart(true, pos, { s0: 0.3, s1: 0.05, life: 0.25, col: p.k === 'song' ? 0x90ffe0 : 0xb8d0ff });
     else if ((p.k === 'grenade' || p.k === 'mortar') && Math.random() < 0.5) rl3dPart(true, pos, { v: [0, 0.4, 0], s0: 0.18, s1: 0.04, life: 0.3, col: 0xffc060 });
+    else if (p.k === 'carcass' && Math.random() < 0.8) rl3dPart(false, pos, { v: [0, 0.4, 0], s0: 0.25, s1: 0.8, life: 0.7, col: 0x3a3430, op: 0.6 });
+    else if (p.k === 'bottle' && Math.random() < 0.4) rl3dPart(true, pos, { s0: 0.2, s1: 0.04, life: 0.25, col: 0x90e060 });
     if (s.glow && (p.k === 'oil' || p.k === 'lantern' || p.k === 'flare') && Math.random() < 0.5) rl3dPart(true, pos, { s0: 0.3, s1: 0.05, life: 0.25, col: p.k === 'lantern' ? 0xd0ffa0 : p.k === 'flare' ? 0xff6050 : 0xffa040 });
   }
   for (const [id, s] of RL3.shots) if (!sl.has(id)) { S.remove(s.g); if (s.sh) S.remove(s.sh); if (s.ring) S.remove(s.ring); RL3.shots.delete(id); }
@@ -1013,8 +1032,11 @@ function rl3dShotNew(p) {
   else if (p.k === 'lantern') { rlAdd(g, gSph(0.12, 6), rlMat(0xe0ffc0, { em: 0xa0e060 })); glow(0xd8ffb0, 1.2); }
   else if (p.k === 'flare') { rlAdd(g, gSph(0.09, 6), rlMat(0xff6050, { em: 0xff3020 })); glow(0xff7060, 1.0); }
   else if (p.k === 'ball') rlAdd(g, gSph(0.13, 7), rlMat(0x26262a));
-  else if (p.k === 'lob' || p.k === 'keg') {
-    if (p.k === 'keg') { rlAdd(g, gCyl(0.3, 0.3, 0.5, 10), rlMat(0x7a5030), null, [0, 0, Math.PI / 2]); rlFlame(g, [0, 0.3, 0], 0.8); }
+  else if (p.k === 'bottle') { const f = rlGrp(g, [0, 0, 0], 'spin'); rlAdd(f, gCyl(0.07, 0.08, 0.2, 7), rlMat(0x4a9a50, { em: 0x1a5a20 }), [0, 0, 0], [Math.PI / 2, 0, 0]); rlAdd(f, gCyl(0.03, 0.03, 0.1, 6), rlMat(0x4a9a50, { em: 0x1a5a20 }), [0, 0, 0.14], [Math.PI / 2, 0, 0]); rlAdd(f, gCyl(0.035, 0.035, 0.03, 6), rlMat(0x8a6a40), [0, 0, 0.2], [Math.PI / 2, 0, 0]); s.spin = f; glow(0x90e060, 0.45); }
+  else if (RL_LOB[p.k]) {
+    if (p.k === 'anchor') { const a = rlGrp(g, [0, 0, 0]), ir = rlMat(0x2a2c30); a.rotation.x = Math.PI / 2; a.scale.setScalar(1.2); rlAdd(a, gCyl(0.07, 0.07, 1.5, 6), ir, [0, 0.1, 0]); rlAdd(a, gTor(0.16, 0.05, 10), ir, [0, 0.95, 0]); rlAdd(a, gBox(0.8, 0.09, 0.09), rlMat(0x4a3a28), [0, 0.7, 0]); for (const sx of [-1, 1]) { rlAdd(a, gBox(0.6, 0.1, 0.1), ir, [sx * 0.27, -0.52, 0], [0, 0, sx * 0.5]); rlAdd(a, gCone(0.15, 0.3, 4), ir, [sx * 0.56, -0.3, 0], [0, 0, sx * -0.3]); } }
+    else if (p.k === 'carcass') { rlAdd(g, gSph(0.3, 10), rlMat(0x2a2422, { em: 0x401000 })); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283; rlFlame(g, [Math.cos(a) * 0.2, 0.18, Math.sin(a) * 0.2], 0.9, 'fl' + i); } glow(0xff7a20, 1.4); }
+    else if (p.k === 'keg') { rlAdd(g, gCyl(0.3, 0.3, 0.5, 10), rlMat(0x7a5030), null, [0, 0, Math.PI / 2]); rlFlame(g, [0, 0.3, 0], 0.8); }
     else rlAdd(g, gSph(0.3, 10), rlMat(0x202024));
     s.sh = rlAdd(S, new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ map: rlTex('shadow'), transparent: true, depthWrite: false }), null, [-Math.PI / 2, 0, 0]);
     // (where it'll come down: a ring in the caster's colour)
@@ -1052,8 +1074,9 @@ function rl3dZoneNew(z) {
 // the second 32's lasting spells: Lamp Oil's mending ground, Fair Wind's streaks, Brine Rain's cloud, the Whirlpool
 // (and a plain ring for any kind not known here)
 function rl3dZoneNew2(z, g, Z) {
-  const r = z.r || 3, col = { mend: 0xd8e070, haste: 0xe8f4ff, dot: 0x8ab0d0, whirl: 0x6ac0c8 }[z.k] || 0xe8e0c0;
+  const r = z.r || 3, col = { mend: 0xd8e070, haste: 0xe8f4ff, dot: 0x8ab0d0, whirl: 0x6ac0c8, fire: 0xff7a20, quake: 0x9a8468, rise: 0x60c890 }[z.k] || 0xe8e0c0;
   Z.k2 = z.k; Z.edge = rlAdd(g, new THREE.RingGeometry(r * 0.96, r, 56), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), [0, 0.05, 0], [-Math.PI / 2, 0, 0]); Z.edge.renderOrder = 3;
+  if (z.k === 'fire' || z.k === 'quake' || z.k === 'rise') { Z.disc = rlAdd(g, new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: z.k === 'fire' ? 0xff6a10 : z.k === 'quake' ? 0x3a2c20 : 0x1c5a44, transparent: true, opacity: 0, depthWrite: false, blending: z.k === 'fire' ? THREE.AdditiveBlending : THREE.NormalBlending }), [0, 0.04, 0], [-Math.PI / 2, 0, 0]); Z.disc.renderOrder = 2; }
   if (z.k === 'mend' || z.k === 'haste' || z.k === 'dot') { Z.disc = rlAdd(g, new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, blending: z.k === 'dot' ? THREE.NormalBlending : THREE.AdditiveBlending }), [0, 0.04, 0], [-Math.PI / 2, 0, 0]); Z.disc.renderOrder = 2; }
   if (z.k === 'haste') { Z.streaks = []; for (let i = 0; i < 10; i++) { const m = rlAdd(g, gBox(0.06, 0.04, 1.3), new THREE.MeshBasicMaterial({ color: 0xf4faff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.userData.o = [Math.random() * 2 - 1, Math.random(), 0.3 + Math.random() * 1.2]; Z.streaks.push(m); } }
   if (z.k === 'dot') { Z.puffs = []; for (let i = 0; i < 7; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: rlTex('smoke'), color: i % 2 ? 0x5a6470 : 0x707a86, transparent: true, depthWrite: false, opacity: 0, fog: false })); sp.scale.set(r * 1.1, r * 0.6, 1); g.add(sp); Z.puffs.push(sp); } Z.drops = []; const dm = new THREE.MeshBasicMaterial({ color: 0xc8e0f4, transparent: true, opacity: 0, depthWrite: false, fog: false }); Z.dm = dm; for (let i = 0; i < (RL3.lite ? 22 : 34); i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r * 0.95, m = rlAdd(g, gBox(0.035, 0.55, 0.035), dm, [Math.cos(a) * d, 0, Math.sin(a) * d]); m.userData.o = Math.random(); Z.drops.push(m); } }
@@ -1075,6 +1098,22 @@ function rl3dZone2(z, Z, t, dt, fade) {
     Z.disc.material.opacity = 0.16 * fade; Z.puffs.forEach((q, i) => { const a = t * 0.2 + i * 0.9; q.position.set(Math.cos(a) * r * 0.45 * ((i % 3) * 0.35 + 0.3), 3.3 + (i % 2) * 0.4, Math.sin(a) * r * 0.45 * ((i % 3) * 0.35 + 0.3)); q.material.opacity = 0.85 * fade; });
     Z.dm.opacity = 0.7 * fade; for (const m of Z.drops) { const f = (m.userData.o + t * 2.2) % 1; m.position.y = 3.2 * (1 - f); }
     if (Math.random() < dt * 14 * fade) { const [px, py] = rnd(); rl3dPart(false, rv(px, py, RL_G0 + 0.1), { v: [0, 0.6, 0], s0: 0.12, s1: 0.35, life: 0.3, col: 0xd8ecf8, op: 0.7 }); }
+  }
+  else if (z.k === 'fire') {
+    // the ground burning: a glow, flames licking up all over it, smoke
+    Z.disc.material.opacity = (0.2 + Math.sin(t * 9) * 0.05) * fade;
+    if (Math.random() < dt * 40 * fade) { const [px, py] = rnd(); rl3dPart(true, rv(px, py, RL_G0 + 0.15), { v: [0, 1.2 + Math.random(), 0], s0: 0.55, s1: 0.08, life: 0.5, col: Math.random() < 0.5 ? 0xff8a20 : 0xffd060 }); }
+    if (Math.random() < dt * 8 * fade) { const [px, py] = rnd(); rl3dPart(false, rv(px, py, RL_G0 + 0.8), { v: [0.2, 1.2, 0], s0: 0.4, s1: 1.3, life: 1.2, col: 0x3a3430, op: 0.45 }); }
+  }
+  else if (z.k === 'quake') {
+    // the rock heaving: the ring shudders, dust jumps
+    Z.disc.material.opacity = 0.22 * fade; Z.g.position.x += (Math.random() - 0.5) * 0.08 * fade; Z.g.position.z += (Math.random() - 0.5) * 0.08 * fade;
+    if (Math.random() < dt * 30 * fade) { const [px, py] = rnd(); rl3dPart(false, rv(px, py, RL_G0 + 0.1), { v: [(Math.random() - 0.5) * 0.8, 1.2 + Math.random() * 1.4, (Math.random() - 0.5) * 0.8], g: 7, s0: 0.2, s1: 0.45, life: 0.55, col: 0xa89878, op: 0.75 }); }
+  }
+  else if (z.k === 'rise') {
+    // the Drowned Tide: dark water over the rock, pale wisps coming up out of it
+    Z.disc.material.opacity = (0.4 + Math.sin(t * 2.5) * 0.06) * fade;
+    if (Math.random() < dt * 18 * fade) { const [px, py] = rnd(); rl3dPart(true, rv(px, py, RL_G0 + 0.1), { v: [0, 0.8 + Math.random() * 0.6, 0], s0: 0.3, s1: 0.05, life: 0.9, col: 0x70e0a0 }); }
   }
   else if (z.k === 'whirl') {
     Z.disc.material.opacity = 0.85 * fade; Z.disc.rotation.z = -t * 3.2; Z.funnel.material.opacity = 0.7 * fade; Z.funnel.rotation.y = t * 4;
@@ -1136,9 +1175,10 @@ function rl3dAnim2(u, H, x, y, t, dt, walk, hit, pulse) {
     case 'oilstore': if (P.lamp) P.lamp.scale.setScalar(1 + H.kick * 0.5); break;
     case 'burnlens': rl3dBeam(u, H, x, y, t, dt); break;
   }
+  if (RL3_ANIM[c]) { try { RL3_ANIM[c](u, H, x, y, t, dt, walk, hit, pulse); } catch (e) {} }
   if (P.gun && H.kick > 0 && c !== 'mortar') P.gun.position.z = -H.kick * 0.08;
   // the Wrecker Chief's rally: a faint gold ring on the ground, four tiles round him
-  if (H.aura) { H.aura.position.copy(rv(x, y, RL_G0 + 0.04)); H.aura.material.opacity = 0.16 + Math.sin(t * 2.5 + H.ph) * 0.06; H.aura.scale.setScalar(4 * (0.97 + Math.sin(t * 2.5 + H.ph) * 0.03)); }
+  if (H.aura) { H.aura.position.copy(rv(x, y, RL_G0 + 0.04)); H.aura.material.opacity = 0.16 + Math.sin(t * 2.5 + H.ph) * 0.06; H.aura.scale.setScalar((H.auraR || 4) * (0.97 + Math.sin(t * 2.5 + H.ph) * 0.03)); }
   // the states any unit can be in, each a wisp of something now and then: hasted (a streak of wind), rallied (a gold
   // spark), tarred or slowed (a drip), being mended (a green twinkle)
   const top = H.air ? 2.6 : Math.max(1.0, H.sz * 2.2);
@@ -1146,6 +1186,12 @@ function rl3dAnim2(u, H, x, y, t, dt, walk, hit, pulse) {
   if (u.ral && Math.random() < dt * 7) rl3dPart(true, rv(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.5, RL_G0 + top * (0.6 + Math.random() * 0.5)), { v: [0, 0.9, 0], s0: 0.32, s1: 0.05, life: 0.6, col: 0xffc840 });
   if ((u.tar || u.slow > 0) && !H.air && Math.random() < dt * 6) rl3dPart(false, rv(x + (Math.random() - 0.5) * 0.6, y + (Math.random() - 0.5) * 0.6, RL_G0 + 0.15), { v: [0, 0.15, 0], s0: 0.35, s1: 0.6, life: 0.7, col: u.tar ? 0x18161a : 0x9ab8d8, op: 0.75 });
   if (u.mend && Math.random() < dt * 8) rl3dPart(true, rv(x + (Math.random() - 0.5) * 0.6, y + (Math.random() - 0.5) * 0.6, RL_G0 + 0.3 + Math.random() * top * 0.6), { v: [0, 0.9, 0], s0: 0.3, s1: 0.05, life: 0.6, col: 0x90f080 });
+  // the third set's: raging (red sparks), marked (a red fleck falling), sickened (a green drip), in oilskins (a blue glint)
+  const fly = H.air ? 2.2 : 0;
+  if (C.ab === 'rage' && u.hp < u.max * 0.5 && Math.random() < dt * 10) rl3dPart(true, rv(x + (Math.random() - 0.5) * 0.4, y + (Math.random() - 0.5) * 0.4, RL_G0 + top * 0.8), { v: [(Math.random() - 0.5), 1.4, (Math.random() - 0.5)], s0: 0.28, s1: 0.04, life: 0.45, col: 0xff5030 });
+  if (u.mkT > 0 && Math.random() < dt * 8) rl3dPart(true, rv(x + (Math.random() - 0.5) * 0.6, y + (Math.random() - 0.5) * 0.6, RL_G0 + fly + top * (0.7 + Math.random() * 0.4)), { v: [0, -0.8, 0], s0: 0.26, s1: 0.05, life: 0.5, col: 0xff3040 });
+  if (u.psn > 0 && Math.random() < dt * 7) rl3dPart(false, rv(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.5, RL_G0 + fly + top * 0.6), { v: [0, 0.5, 0], s0: 0.16, s1: 0.4, life: 0.6, col: 0x7ad048, op: 0.7 });
+  if (u.sh > 0 && !P.shield && Math.random() < dt * 5) rl3dPart(true, rv(x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 0.7, RL_G0 + fly + 0.3 + Math.random() * top * 0.6), { s0: 0.3, s1: 0.04, life: 0.4, col: 0x9ad0ff });
 }
 // the Burning Lens: a beam from the glass to what it holds, hotter (wider, whiter) as the ramp climbs (u.rp 0..2)
 function rl3dBeam(u, H, x, y, t, dt) {

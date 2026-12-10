@@ -43,7 +43,7 @@ function rldPool(th) {
   const all = RL_CARDS;
   if (th === 'win') return all.filter(C => C.type === 'troop' && (C.tg === 'build' && C.ab !== 'bomb' || C.hp * (C.cnt || 1) >= 2000));
   if (th === 'air') return all.filter(C => C.type !== 'spell' && C.tg === 'any' && C.dmg > 0 && C.ab !== 'burst');
-  if (th === 'hit') return all.filter(C => C.type === 'spell' && C.dmg > 0 && C.ab !== 'summon');
+  if (th === 'hit') return all.filter(C => C.type === 'spell' && C.dmg > 0 && C.ab !== 'summon' && C.ab !== 'gust' && C.ab !== 'quake');
   if (th === 'cheap') return all.filter(C => C.type === 'troop' && C.cost <= 2);
   if (th === 'tool') return all.filter(C => C.type !== 'troop');
   return all;

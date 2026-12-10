@@ -94,14 +94,18 @@ const RLC = { DT: 0.05, W: 18, H: 32, R0: 15, R1: 17, LX: [3.5, 14.5], CW: 1, OI
 const RL_TW = { lamp: { hp: 3050, dmg: 109, hit: 0.8, rng: 7.5, r: 1.2 }, great: { hp: 4800, dmg: 109, hit: 1.0, rng: 7, r: 1.6 } };
 // what each shooter throws, and how fast it flies (tiles a second); the lobbed ones arc (src/rl3d.js draws the arc)
 const RL_SHOT = { harpooner: 'harpoon', coastguard: 'shot', cormorant: 'stone', lamplighter: 'oil', mooncusser: 'lantern', lightkeeper: 'flare', battery: 'ball', swivel: 'shot',
-  fishwives: 'herring', netthrower: 'net', grenadier: 'grenade', rocketcrew: 'rocket', siren: 'song', stormcaller: 'bolt2', mortar: 'mortar', petrel: 'gale', martello: 'ball' };
-const RL_PSPD = { bolt: 15, harpoon: 11, shot: 20, stone: 10, oil: 7, lantern: 6.5, flare: 13, ball: 12, herring: 12, net: 8, grenade: 7, rocket: 9, song: 8, bolt2: 22, mortar: 7, gale: 14 };
+  fishwives: 'herring', netthrower: 'net', grenadier: 'grenade', rocketcrew: 'rocket', siren: 'song', stormcaller: 'bolt2', mortar: 'mortar', petrel: 'gale', martello: 'ball',
+  lampboy: 'stone', icefolk: 'shot', duckfoot: 'shot', whaler: 'harpoon', stelmo: 'bolt2', freebooter: 'shot', piper: 'song', fieldgun: 'ball', thunderhead: 'bolt2', apothecary: 'bottle',
+  puntgun: 'shot', carronade: 'ball', stormmast: 'bolt2' };
+const RL_PSPD = { bolt: 15, harpoon: 11, shot: 20, stone: 10, oil: 7, lantern: 6.5, flare: 13, ball: 12, herring: 12, net: 8, grenade: 7, rocket: 9, song: 8, bolt2: 22, mortar: 7, gale: 14, bottle: 8 };
 // (the lobbed shots that don't home: they come down where the target stood when they left)
 const RL_ARC = { grenade: 1, mortar: 1 };
-const RL_PK = ['bolt', 'harpoon', 'shot', 'stone', 'oil', 'lantern', 'flare', 'ball', 'lob', 'keg', 'herring', 'net', 'grenade', 'rocket', 'song', 'bolt2', 'mortar', 'gale'];
+const RL_PK = ['bolt', 'harpoon', 'shot', 'stone', 'oil', 'lantern', 'flare', 'ball', 'lob', 'keg', 'herring', 'net', 'grenade', 'rocket', 'song', 'bolt2', 'mortar', 'gale', 'bottle', 'anchor', 'carcass'];
+// (the spells' lobbed shots: the round shot, the keg, and the third set's Sheet Anchor and Carcass Shot)
+const RL_LOB = { lob: 1, keg: 1, anchor: 1, carcass: 1 };
 const RL_FK = ['deploy', 'spell', 'die', 'tower', 'hit', 'boom', 'revive', 'bolt', 'ring', 'flash', 'go', 'dbl', 'ot', 'spawn', 'end', 'crown', 'splash',
-  'heal', 'leap', 'chain', 'pull', 'blast', 'oil', 'shield', 'burst', 'summon', 'spin', 'champ', 'emote', 'out'];   // (emote: { c the emote's id, side }, src/rlemote.js; out: a keeper out of a match for three, src/rl3.js)
-const RL_ZK = ['haar', 'wave', 'mend', 'haste', 'dot', 'whirl'];
+  'heal', 'leap', 'chain', 'pull', 'blast', 'oil', 'shield', 'burst', 'summon', 'spin', 'champ', 'emote', 'out', 'gust', 'ward', 'flak', 'mark'];   // (emote: { c the emote's id, side }, src/rlemote.js; out: a keeper out of a match for three, src/rl3.js)
+const RL_ZK = ['haar', 'wave', 'mend', 'haste', 'dot', 'whirl', 'fire', 'quake', 'rise'];
 const RL_ST = ['idle', 'walk', 'hit'];
 const RL_BOTNM = { easy: 'Apprentice Pell', normal: 'Keeper Morrow', hard: 'Old Grisewood' };
 var RL = { on: false, mode: 'bot', me: 0, ph: 'off', t: 0, left: RLC.LEN, ot: false, dbl: false, oil: [0, 0], hand: [[], []], next: ['', ''], queue: [[], []],
@@ -114,6 +118,8 @@ const rlR = e => e.r != null ? e.r : e.size;   // (a tower's radius, or a unit's
 const rlIsGuest = () => RL.mode === 'net' && !!RL.net && !RL.net.host;
 const rlIsSpec = () => RL.mode === 'net' && !!RL.net && !!RL.net.spec;   // (watching: a guest that never plays)
 const rlLaneOf = x => x < RLC.W / 2 ? 0 : 1;
+// is this spot water (the race off its causeways; for three, the channels and the pool)? (a swimmer rides low in it)
+const rlInRace = (x, y) => RL.n3 ? rl3Wet(x, y) : y > RLC.R0 && y < RLC.R1 && !RLC.LX.some(c => Math.abs(x - c) <= RLC.CW);
 function rlFx(k, o) { const f = Object.assign({ id: RL.nid++, k, at: RL.clk }, o); RL.FX.push(f); return f; }
 function rlMyName() { const v = (typeof NET !== 'undefined' && NET.nick) || ''; return String(v).replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, 16) || 'You'; }
 function rlDeckOk(d) { return Array.isArray(d) && d.length === 8 && d.every(c => RL_CARD[c]) && new Set(d).size === 8 && d.filter(rlIsChamp).length <= 1 ? d.slice() : RL_DEFAULT_DECK.slice(); }
@@ -126,7 +132,7 @@ function rlStart(o) {
   Object.assign(RL, { on: true, mode: o.mode === 'net' ? 'net' : 'bot', me: n3 ? Math.max(0, Math.min(2, o.me | 0)) : o.me === 1 ? 1 : 0, net: o.net || null, ph: 'count', t: 0, left: RLC.LEN, ot: false, dbl: false,
     oil: SS.map(() => RLC.OIL0), names: SS.map(i => String((o.names && o.names[i]) || (i ? 'Rival' : 'You')).slice(0, 16)), skins: SS.map(i => (o.skins && o.skins[i]) || ''),
     decks: SS.map(i => rlDeckOk(o.decks && o.decks[i])), U: [], P: [], Z: [], FX: [], crowns: SS.map(() => 0), win: -1, bot: { lvl: o.lvl || 'normal' }, nid: 1, clk: 0, cnt: RLC.COUNT, acc: 0,
-    seed, rng: rlRng(seed), draft: !!o.draft, pend: null, ch: SS.map(() => rlChNew()), recorded: false, lastSnap: 0, snapDur: 90, both: RL.both || false,
+    seed, rng: rlRng(seed), draft: !!o.draft, pend: null, ch: SS.map(() => rlChNew()), tws: SS.map(() => 0), recorded: false, lastSnap: 0, snapDur: 90, both: RL.both || false,
     fp: !!o.fp, fpc: SS.map(() => null), fpU: null, n3, alive: SS.map(() => 1), outs: [], bots: n3 ? (Array.isArray(o.bots) ? o.bots.filter(s => s >= 0 && s < 3) : o.mode === 'net' ? [] : [1, 2]) : [] });
   RL.hand = SS.map(() => []); RL.next = SS.map(() => ''); RL.queue = SS.map(() => []);
   for (const s of SS) { const d = RL.decks[s].slice(); for (let i = d.length - 1; i > 0; i--) { const j = (RL.rng() * (i + 1)) | 0; [d[i], d[j]] = [d[j], d[i]]; } RL.hand[s] = d.slice(0, 4); RL.next[s] = d[4]; RL.queue[s] = d.slice(5); }
@@ -155,7 +161,8 @@ function rlCanPlace(side, c, x, y) {
   const C = RL_CARD[c]; if (!C || !(x >= 0.4 && x <= RLC.W - 0.4 && y >= 0.4 && y <= RLC.H - 0.4)) return false;
   // (spells fall anywhere, but the Shipwreck's crew must land on your own rock, so it goes down only where a troop could)
   if (C.type === 'spell' && C.ab !== 'summon') return true;
-  let ok = side === 0 ? y < RLC.R0 - 0.1 : y > RLC.R1 + 0.1;
+  // (a Tinner and the Wreckers' Lights go down on either rock, but not on a causeway)
+  let ok = C.anyw ? y < RLC.R0 - 0.1 || y > RLC.R1 + 0.1 : side === 0 ? y < RLC.R0 - 0.1 : y > RLC.R1 + 0.1;
   if (!ok) { const et = RL.T.find(t => t.side !== side && t.k === 'lamp' && t.lane === rlLaneOf(x)); if (et && et.hp <= 0) ok = side === 0 ? y > RLC.R1 + 0.1 && y < RLC.R1 + RLC.POCKET : y < RLC.R0 - 0.1 && y > RLC.R0 - RLC.POCKET; }
   if (!ok) return false;
   for (const t of RL.T) if (t.hp > 0 && Math.hypot(x - t.x, y - t.y) < t.r + 0.35) return false;
@@ -167,7 +174,7 @@ function rlWhyNot(side, c, x, y) {
   if (RL.ph !== 'play') return RL.ph === 'count' ? 'Not yet' : 'Over';
   if (RL.n3 && !RL.alive[side]) return 'Your light is out';
   if (RL.oil[side] < C.cost - 1e-6) return 'Not enough oil';
-  if (x != null && !rlCanPlace(side, c, x, y)) return C.type === 'spell' && C.ab !== 'summon' ? 'Off the arena' : 'Only on your own rock';
+  if (x != null && !rlCanPlace(side, c, x, y)) return C.type === 'spell' && C.ab !== 'summon' ? 'Off the arena' : C.anyw ? 'Only on dry rock' : 'Only on your own rock';
   return '';
 }
 // a card played (by this screen's player, the bot, or the guest through the host): checked, then done
@@ -285,7 +292,11 @@ function rlSpawn(side, c, x, y, late) {
   const C = RL_CARD[c];
   const u = { id: RL.nid++, c, side, x, y, px: x, py: y, hp: C.hp, max: C.hp, air: !!C.air, size: C.size || 0.4, tg: 0, cd: 0, st: 'idle', face: rlFace0(side),
     cloak: C.ab === 'cloak' ? C.cl || 3 : 0, slow: 0, stun: 0, bld: C.type === 'building', life: C.life || 0, dep: RLC.DEP + (late || 0), run: 0, chg: 0, rv: 0, fog: 0, ev: C.ev || 0, ring: C.hit || 4, rt: 0, lock: 0,
-    sh: C.ab === 'shield' ? C.sh || 0 : 0, rp: 0, rpT: 0, hs: 0, ral: 0, tar: 0, mendT: 0, lpcd: 0, hlT: 1, abT: 0, abA: 0 };
+    sh: C.ab === 'shield' ? C.sh || 0 : 0, rp: 0, rpT: 0, hs: 0, ral: 0, tar: 0, mendT: 0, lpcd: 0, hlT: 1, abT: 0, abA: 0,
+    swim: C.ab === 'swim', hits: 0, psn: 0, psnD: 0, mkT: 0, grd: 0 };
+  if (C.ab === 'mine') u.cloak = 1e9;   // (a Sea Mine can never be struck)
+  if (C.ab === 'brood') u.ev = Math.min(C.ev || 5, 2.5);   // (a Drowned Piper's first comes sooner)
+  if (C.dig) u.dep += C.dig;
   RL.U.push(u); return u;
 }
 
@@ -295,7 +306,7 @@ function rlCast(side, C, x, y) {
   rlFx('spell', { c: C.id, x, y, side, r: C.r });
   if (C.ab === 'lob') {
     const g = RL.T.find(t => t.side === side && t.k === 'great'), sx = g ? g.x : 9, sy = g ? g.y : (side ? RLC.H - 3 : 3);
-    RL.P.push({ id: RL.nid++, k: C.id === 'powderkeg' ? 'keg' : 'lob', side, sx, sy, x: sx, y: sy, tx: x, ty: y, t: 0, dur: C.fl || 1, tg: 0, dmg: C.dmg, sp: C.r, tw: C.tw, c: C.id, air: 1 });
+    RL.P.push({ id: RL.nid++, k: C.pk || (C.id === 'powderkeg' ? 'keg' : 'lob'), side, sx, sy, x: sx, y: sy, tx: x, ty: y, t: 0, dur: C.fl || 1, tg: 0, dmg: C.dmg, sp: C.r, tw: C.tw, c: C.id, air: 1 });
   } else if (C.ab === 'wave' && RL.n3) {
     // (for three: it rolls out from the caster's Great Light through where it was cast)
     const g = RL.T.find(t => t.side === side && t.k === 'great'), ang = g ? Math.atan2(y - g.y, x - g.x) : Math.atan2(rl3Fwd(side)[1], rl3Fwd(side)[0]);
@@ -316,9 +327,28 @@ function rlCast(side, C, x, y) {
     const S = RL_CARD[C.sp] ? RL_CARD[C.sp] : RL_CARD.wreckers;
     rlCrowd(side, S, x, y, 0.15, C.r);
     rlFx('summon', { c: S.id, x, y, side, r: C.r });
+  } else if (C.ab === 'ward') {
+    // Oilskins: a shell on each of the caster's troops in the circle (it doesn't stack with one they have)
+    for (const u of RL.U) if (u.side === side && !u.bld && u.hp > 0 && Math.hypot(u.x - x, u.y - y) <= C.r + u.size * 0.5) { u.sh = Math.max(u.sh || 0, C.sh || 0); u.mendT = Math.max(u.mendT, 0.6); }
+    rlFx('ward', { c: C.id, x, y, r: C.r, side });
+  } else if (C.ab === 'gust') {
+    // a Squall: the flyers in the circle only, struck and blown back from the caster's Great Light
+    const g = RL.T.find(t => t.side === side && t.k === 'great'), gx = g ? g.x : 9, gy = g ? g.y : (side ? RLC.H - 3 : 3);
+    for (const e of rlEnemiesIn(side, x, y, C.r, false, true)) { if (!e.air) continue; rlHurt(e, C.dmg, side); const d = Math.hypot(e.x - gx, e.y - gy) || 1e-3; rlDrag(e, e.x + (e.x - gx) / d * (C.kb || 3), e.y + (e.y - gy) / d * (C.kb || 3)); e.stun = Math.max(e.stun, 0.3); }
+    rlFx('gust', { c: C.id, x, y, r: C.r, side });
+  } else if (C.ab === 'mark') {
+    for (const e of rlEnemiesIn(side, x, y, C.r, false, true)) e.mkT = Math.max(e.mkT || 0, C.dur || 6);
+    rlFx('mark', { c: C.id, x, y, r: C.r, side });
+  } else if (C.ab === 'wicks') {
+    RL.tws[side] = Math.max(RL.tws[side] || 0, C.dur || 8);
+    for (const t of RL.T) if (t.side === side && t.hp > 0) rlFx('ward', { c: C.id, x: t.x, y: t.y, r: t.r + 0.6, side });
+  } else if (C.ab === 'quake') {
+    RL.Z.push({ id: RL.nid++, k: 'quake', side, x, y, t: 0, dur: C.dur || 4, r: C.r, dmg: C.dmg || 0, tw: C.tw || 0, bx: C.bx || 1, gnd: 1, sl: 1, acc: 0.5 });
+  } else if (C.ab === 'rise') {
+    RL.Z.push({ id: RL.nid++, k: 'rise', side, x, y, t: 0, dur: C.dur || 5, r: C.r, ev: C.ev || 1, sp: RL_CARD[C.sp] ? C.sp : 'drownedcrew', acc: 0 });
   } else if (C.ab === 'bolts') {
     const cand = rlEnemiesIn(side, x, y, C.r, true).sort((a, b) => b.hp - a.hp).slice(0, C.k || 3);
-    cand.forEach((e, i) => { rlHurt(e, e.k ? C.dmg * C.tw : C.dmg, side); rlFx('bolt', { c: C.id, x: e.x, y: e.y, side, r: i }); });
+    cand.forEach((e, i) => { rlHurt(e, e.k ? C.dmg * C.tw : C.dmg, side); if (C.st && !e.k && !e.bld) { e.stun = Math.max(e.stun, C.st); e.lock = 0; } rlFx('bolt', { c: C.id, x: e.x, y: e.y, side, r: i }); });
     if (!cand.length) rlFx('bolt', { c: C.id, x, y, side, r: 0 });
   } else {
     rlBlast(side, x, y, C.r, C.dmg, C.tw, true);
@@ -335,9 +365,12 @@ function rlEnemiesIn(side, x, y, r, towers, air) {
 }
 // damage over an area: units in full, towers by tw of it (air too unless air === false)
 function rlBlast(side, x, y, r, dmg, tw, air) { for (const e of rlEnemiesIn(side, x, y, r, true, air)) rlHurt(e, e.k ? dmg * (tw == null ? 1 : tw) : dmg, side); }
+function rlBlastAir(side, x, y, r, dmg) { for (const e of rlEnemiesIn(side, x, y, r, false, true)) if (e.air) rlHurt(e, dmg, side); }
 function rlHurt(e, dmg, by) {
   if (!(dmg > 0) || e.hp <= 0) return;
   if (e.abT > 0 && e.c === 'maren') return;   // (her Sea-Green Light: nothing can hurt her)
+  // the third set: a mark makes it worse, a Coxswain near makes it less, and armour turns part of every blow
+  if (!e.k) { if (e.mkT > 0) dmg *= 1 + (RL_CARD.wreckmark.mk || 0.35); if (e.grd) dmg *= 0.75; const A = RL_CARD[e.c]; if (A && A.arm) dmg = Math.max(dmg * 0.25, dmg - A.arm); }
   // a shell soaks the first of it
   if (e.sh > 0) { const a = Math.min(e.sh, dmg); e.sh -= a; dmg -= a; if (e.sh <= 0) { e.sh = 0; rlFx('shield', { c: e.c, x: e.x, y: e.y, side: e.side }); } if (!(dmg > 0)) return; }
   e.hp -= dmg;
@@ -356,6 +389,7 @@ function rlTick() {
   else if (typeof rlBotTick === 'function') { if (RL.fp) { rlBotTick(dt, 0); rlBotTick(dt, 1); } else { if (RL.mode === 'bot') rlBotTick(dt, 1); if (RL.both) rlBotTick(dt, 0); } }   // (first person: a bot plays each side's cards, src/rlfp.js)
   for (const u of RL.U) { u.px = u.x; u.py = u.y; }
   RL.by = new Map(); for (const e of RL.T) RL.by.set(e.id, e); for (const u of RL.U) RL.by.set(u.id, u);
+  if (RL.tws) for (let s = 0; s < RL.tws.length; s++) if (RL.tws[s] > 0) RL.tws[s] = Math.max(0, RL.tws[s] - dt);
   rlZones(dt);
   rlChampTick(dt);
   for (const u of RL.U.slice()) rlUnit(u, dt);
@@ -380,13 +414,30 @@ function rlFxTrim() { const c = RL.clk; RL.FX = RL.FX.filter(f => c - f.at < (rl
 // Whirlpool drags walkers in to its middle while it stings. Then the auras of the units themselves: a Wrecker Chief
 // rallies the friends about him, a Tar Barrel mires the enemy walkers about it.
 function rlZones(dt) {
-  for (const u of RL.U) { u.fog = 0; u.hs = 0; u.ral = 0; u.tar = 0; if (u.mendT > 0) u.mendT -= dt; }
+  for (const u of RL.U) { u.fog = 0; u.hs = 0; u.ral = 0; u.tar = 0; u.grd = 0; if (u.mendT > 0) u.mendT -= dt; if (u.mkT > 0) u.mkT -= dt; }
   const inZ = (z, u) => Math.hypot(u.x - z.x, u.y - z.y) <= z.r + u.size * 0.5;
   for (const z of RL.Z) {
     z.t += dt;
     if (z.k === 'haar') { for (const u of RL.U) if (u.side !== z.side && inZ(z, u)) u.fog = 1; }
     else if (z.k === 'mend') { for (const u of RL.U) if (u.side === z.side && !u.bld && u.hp > 0 && inZ(z, u)) { u.hp = Math.min(u.max, u.hp + z.hl * dt); u.mendT = 0.3; } }
     else if (z.k === 'haste') { for (const u of RL.U) if (u.side === z.side && !u.bld && u.hp > 0 && inZ(z, u)) u.hs = 1; }
+    else if (z.k === 'fire' || z.k === 'quake') {
+      // the ground burning after a Carcass Shot, or heaving in a Ground Swell: walkers and buildings only, every half second
+      z.acc += dt; while (z.acc >= 0.5 && z.t <= z.dur + 1e-6) {
+        z.acc -= 0.5;
+        for (const e of rlEnemiesIn(z.side, z.x, z.y, z.r, true, false)) { rlHurt(e, z.dmg * 0.5 * (e.k ? z.tw : e.bld ? (z.bx || 1) : 1), z.side); if (z.sl && !e.k && !e.bld) e.slow = Math.max(e.slow, 0.7); }
+      }
+    }
+    else if (z.k === 'rise') {
+      // the Drowned Tide: one rises somewhere in the circle each time, for the caster (never in the race)
+      z.acc += dt; while (z.acc >= z.ev && z.t <= z.dur + 1e-6) {
+        z.acc -= z.ev; const a = RL.rng() * 6.2832, d = Math.sqrt(RL.rng()) * z.r * 0.8, S = RL_CARD[z.sp];
+        let px = z.x + Math.cos(a) * d, py = z.y + Math.sin(a) * d;
+        if (RL.n3) [px, py] = rl3Fix(px, py, z.side, true, S.air);
+        else { px = Math.max(0.4, Math.min(RLC.W - 0.4, px)); py = Math.max(0.4, Math.min(RLC.H - 0.4, py)); if (!S.air && py > RLC.R0 && py < RLC.R1) py = py > (RLC.R0 + RLC.R1) / 2 ? RLC.R1 + 0.2 : RLC.R0 - 0.2; }
+        const w = rlSpawn(z.side, z.sp, px, py, 0); w.dep = 0.6; rlFx('revive', { c: z.sp, x: px, y: py, side: z.side });
+      }
+    }
     else if (z.k === 'dot' || z.k === 'whirl') {
       if (z.k === 'whirl') for (const u of rlEnemiesIn(z.side, z.x, z.y, z.r, false, false)) {
         if (u.bld) continue;
@@ -400,7 +451,7 @@ function rlZones(dt) {
       const ax = Math.cos(z.ang), ay = Math.sin(z.ang), f = 6 * Math.min(z.t, z.dur); z.x = z.x0 + ax * f; z.y = z.y0 + ay * f;
       const inW = (e, rr, k) => { const dx = e.x - z.x, dy = e.y - z.y; return Math.abs(dx * -ay + dy * ax) <= z.w / 2 + rr && Math.abs(dx * ax + dy * ay) <= z.r + rr * k; };
       for (const u of RL.U) {
-        if (u.side === z.side || u.air || u.hp <= 0 || z.hit.includes(u.id) || !inW(u, u.size * 0.5, 1)) continue;
+        if (u.side === z.side || u.air || u.hp <= 0 || u.cloak > 100 || z.hit.includes(u.id) || !inW(u, u.size * 0.5, 1)) continue;
         z.hit.push(u.id); rlHurt(u, z.dmg, z.side);
         if (!u.bld) { u.px = u.x; u.py = u.y; u.x += ax * z.kb; u.y += ay * z.kb; rlWater(u); u.px = u.x; u.py = u.y; u.stun = Math.max(u.stun, 0.3); u.lock = 0; }
         rlFx('splash', { x: u.x, y: u.y, side: z.side });
@@ -410,7 +461,7 @@ function rlZones(dt) {
     else if (z.k === 'wave') {
       z.y = z.y0 + z.dir * 6 * Math.min(z.t, z.dur);
       for (const u of RL.U) {
-        if (u.side === z.side || u.air || u.hp <= 0 || z.hit.includes(u.id) || Math.abs(u.x - z.x) > z.w / 2 + u.size * 0.5 || Math.abs(u.y - z.y) > z.r + u.size * 0.5) continue;
+        if (u.side === z.side || u.air || u.hp <= 0 || u.cloak > 100 || z.hit.includes(u.id) || Math.abs(u.x - z.x) > z.w / 2 + u.size * 0.5 || Math.abs(u.y - z.y) > z.r + u.size * 0.5) continue;
         z.hit.push(u.id); rlHurt(u, z.dmg, z.side);
         if (!u.bld) { u.y += z.dir * z.kb; u.py = u.y; rlWater(u); u.stun = Math.max(u.stun, 0.3); u.lock = 0; }
         rlFx('splash', { x: u.x, y: u.y, side: z.side });
@@ -423,6 +474,8 @@ function rlZones(dt) {
     if (a.hp <= 0 || a.dep > 0) continue;
     const ab = RL_CARD[a.c].ab;
     if (ab === 'rally') { for (const u of RL.U) if (u !== a && u.side === a.side && !u.bld && rlD(u, a) <= 4) u.ral = 1; }
+    else if (ab === 'guard') { const r = RL_CARD[a.c].ar || 3; for (const u of RL.U) if (u !== a && u.side === a.side && !u.bld && rlD(u, a) <= r) u.grd = 1; }
+    else if (ab === 'fogaura') { const r = RL_CARD[a.c].ar || 3; for (const u of RL.U) if (u.side !== a.side && !u.bld && rlD(u, a) <= r + u.size * 0.5) u.fog = 1; }
     else if (ab === 'tar') { const r = RL_CARD[a.c].rng; for (const u of RL.U) if (u.side !== a.side && !u.bld && !u.air && rlD(u, a) <= r + u.size * 0.5) u.tar = 1; }
   }
 }
@@ -433,6 +486,7 @@ function rlCanHit(tg, side, e) {
   if (e.k) return true;
   if (e.cloak > 0) return false;
   if (tg === 'ground' && e.air) return false;
+  if (tg === 'air' && !e.air) return false;
   if (tg === 'build' && !e.bld) return false;
   return true;
 }
@@ -445,7 +499,7 @@ function rlLaneTower(u) {
 function rlPick(u, C) {
   const sight = u.bld ? C.rng + 0.3 : Math.max(RLC.SIGHT, C.rng + 1);
   // a Bell Buoy draws every walker within its reach
-  if (!u.air && !u.bld && C.tg !== 'build') { let bb = null, bd = 1e9; for (const b of RL.U) if (b.side !== u.side && b.hp > 0 && b.c === 'bellbuoy') { const d = rlD(u, b); if (d <= RL_CARD.bellbuoy.rng && d < bd) { bd = d; bb = b; } } if (bb) return bb; }
+  if (!u.air && !u.bld && C.tg !== 'build') { let bb = null, bd = 1e9; for (const b of RL.U) if (b.side !== u.side && b.hp > 0 && b.bld && b.dep <= 0 && RL_CARD[b.c].ab === 'lure') { const d = rlD(u, b); if (d <= RL_CARD[b.c].rng && d < bd) { bd = d; bb = b; } } if (bb) return bb; }
   let best = null, bd = 1e9;
   const mr = C.minr || 0;   // (a Mortar Pit can't drop a shell on anything nearer than this)
   for (const e of RL.U) { if (!rlCanHit(C.tg, u.side, e)) continue; const d = rlD(u, e) - e.size; if (d <= sight && d < bd && !(mr && d < mr)) { bd = d; best = e; } }
@@ -455,6 +509,7 @@ function rlPick(u, C) {
 }
 // where a walker heads for, to reach (tx, ty): over a causeway if the race lies between
 function rlWay(u, tx, ty) {
+  if (u.swim) return [tx, ty];   // (a Tidewright or a Grey Seal goes straight through the race)
   if (RL.n3) return rl3Way(u, tx, ty);
   if (u.air) return [tx, ty];
   const R0 = RLC.R0, R1 = RLC.R1, side0 = u.y <= R0 ? -1 : u.y >= R1 ? 1 : 0, side1 = ty <= (R0 + R1) / 2 ? -1 : 1;
@@ -473,6 +528,7 @@ function rlDry(ax, ay, bx, by) {
 }
 // keep a walker out of the race: on a causeway, or back on the bank it came from
 function rlWater(u) {
+  if (u.swim) { if (RL.n3) rl3Clamp(u); return; }
   if (RL.n3) { rl3Water(u); return; }
   if (u.air || !(u.y > RLC.R0 && u.y < RLC.R1)) return;
   const cx = Math.abs(u.x - RLC.LX[0]) < Math.abs(u.x - RLC.LX[1]) ? RLC.LX[0] : RLC.LX[1], hw = RLC.CW - Math.min(0.45, u.size * 0.6);
@@ -489,8 +545,23 @@ function rlUnit(u, dt) {
   if (u.cloak > 0) u.cloak -= dt;
   if (u.slow > 0) u.slow -= dt;
   if (u.lpcd > 0) u.lpcd -= dt;
+  if (u.psn > 0) { u.psn -= dt; if (!(u.abT > 0 && u.c === 'maren')) u.hp -= u.psnD * dt; if (u.hp <= 0) return; }   // (an Apothecary's bottle)
+  // a Drowned Piper plays one up beside him every so often
+  if (C.ab === 'brood') { u.ev -= dt; if (u.ev <= 0) { u.ev = C.ev || 5; const s = RL_CARD[C.sp] ? C.sp : 'drownedcrew'; for (let i = 0, n = C.sn || 1; i < n; i++) { const a = RL.rng() * 6.2832, w = rlSpawn(u.side, s, u.x + Math.sin(a) * (u.size + 0.5), u.y + Math.cos(a) * (u.size + 0.5), 0); w.px = u.x; w.py = u.y; rlWater(w); w.dep = 0.5; rlFx('revive', { c: s, x: w.x, y: w.y, side: u.side }); } } }
   if (u.bld) {
     u.hp -= u.max / (u.life || 30) * dt;
+    if (C.ab === 'mine') {
+      // a Sea Mine waits for the first enemy walker to come close, and goes up
+      u.st = 'idle';
+      if (RL.U.some(e => e.side !== u.side && e.hp > 0 && !e.air && !e.bld && e.dep <= 0 && !(e.cloak > 0) && rlD(u, e) <= C.rng + e.size * 0.5)) { rlBlast(u.side, u.x, u.y, C.sp || 2, C.dmg, 0.3, false); u.hp = 0; u.boom = 1; rlFx('boom', { c: u.c, x: u.x, y: u.y, side: u.side, r: C.sp || 2 }); }
+      return;
+    }
+    if (C.ab === 'heal') {
+      // a Sick Bay mends every friend in reach once a second
+      u.st = 'idle'; u.hlT -= dt;
+      if (u.hlT <= 0) { u.hlT = 1; let n = 0; for (const f of RL.U) if (f.side === u.side && !f.bld && f.hp > 0 && f.dep <= 0 && rlD(u, f) <= C.rng + f.size * 0.5) { if (f.hp < f.max) n++; f.hp = Math.min(f.max, f.hp + (C.hl || 0)); f.mendT = 1.1; } if (n) rlFx('heal', { c: u.c, x: u.x, y: u.y, side: u.side, r: C.rng }); }
+      return;
+    }
     if (C.ab === 'spawn') { u.ev -= dt; if (u.ev <= 0) { u.ev = C.ev || 5; const s = RL_CARD[C.sp] ? C.sp : 'wreckers', dir = u.side ? -1 : 1, fw = RL.n3 ? rl3Fwd(u.side) : null; for (let i = 0, n = C.sn || 1; i < n; i++) { const off = (RL.rng() - 0.5) * 0.8 + (n > 1 ? (i - (n - 1) / 2) * 0.6 : 0); const w = fw ? rlSpawn(u.side, s, u.x + fw[0] * (u.size + 0.4) - fw[1] * off, u.y + fw[1] * (u.size + 0.4) + fw[0] * off, 0) : rlSpawn(u.side, s, u.x + off, u.y + dir * (u.size + 0.4), 0); if (fw) rlWater(w); w.dep = 0.4; rlFx('spawn', { c: s, x: w.x, y: w.y, side: u.side }); } } }
     if (C.ab === 'lure') { u.ring -= dt; if (u.ring <= 0) { u.ring = C.hit || 4; for (const e of RL.U) if (e.side !== u.side && !e.air && !e.bld && e.hp > 0 && rlD(u, e) <= C.rng) e.slow = Math.max(e.slow, 1); rlFx('ring', { c: u.c, x: u.x, y: u.y, side: u.side, r: C.rng }); } }
     if (C.ab === 'oil') { u.ev -= dt; if (u.ev <= 0) { u.ev = C.ev || 8; RL.oil[u.side] = Math.min(RLC.MAXOIL, RL.oil[u.side] + 1); rlFx('oil', { c: u.c, x: u.x, y: u.y, side: u.side }); } }
@@ -512,7 +583,7 @@ function rlUnit(u, dt) {
   if (u.stun > 0) { u.stun -= dt; u.st = 'idle'; return; }
   // how fast it moves (k, and half again in tar) and strikes (k, and 30% faster rallied)
   const k = (u.slow > 0 ? 0.65 : 1) * (u.fog ? 0.55 : 1) * (u.hs ? 1.4 : 1);
-  if (u.cd > 0) u.cd -= dt * k * (u.ral ? 1.3 : 1) * (u.abT > 0 && C.champ && C.champ.fast ? C.champ.fast : 1);
+  if (u.cd > 0) u.cd -= dt * k * (u.ral ? 1.3 : 1) * (u.abT > 0 && C.champ && C.champ.fast ? C.champ.fast : 1) * (rlRaging(u, C) ? 1.6 : 1);
   if (RL.fp && typeof rlfpUnit === 'function' && rlfpUnit(u, C, dt, k)) return;   // (a troop a keeper holds in first person, src/rlfp.js)
   if (C.ab === 'heal') { rlHealer(u, C, dt, k); return; }
   // the target: kept while it's being struck and still in reach; else looked for again now and then
@@ -545,11 +616,13 @@ function rlUnit(u, dt) {
   if (u.bld) { u.st = 'idle'; return; }
   rlMove(u, C, T.x, T.y, k, dt);
 }
+// a Goose or a Flenser below half its hit points
+const rlRaging = (u, C) => C.ab === 'rage' && u.hp < u.max * 0.5;
 // walking (or flying) on towards (tx, ty), by the causeway if need be
 function rlMove(u, C, tx, ty, k, dt) {
   const [wx, wy] = rlWay(u, tx, ty), dx = wx - u.x, dy = wy - u.y, d = Math.hypot(dx, dy) || 1e-6;
   if (C.ab === 'charge' && !u.chg && u.run >= 2) { u.chg = 1; rlFx('flash', { c: u.c, x: u.x, y: u.y, side: u.side, r: 0 }); }
-  const sp = C.spd * k * (u.chg ? 2 : 1) * (u.tar ? 0.5 : 1), step = Math.min(d, sp * dt);
+  const sp = C.spd * k * (u.chg ? 2 : 1) * (u.tar ? 0.5 : 1) * (rlRaging(u, C) ? 1.25 : 1), step = Math.min(d, sp * dt);
   u.x += dx / d * step; u.y += dy / d * step; u.run += step; u.st = 'walk';
   const fa = Math.atan2(dx, dy); let da = fa - u.face; da = Math.atan2(Math.sin(da), Math.cos(da)); u.face += da * Math.min(1, dt * 10);
 }
@@ -573,15 +646,22 @@ function rlHealer(u, C, dt, k) {
   rlMove(u, C, T.x, T.y, k, dt);
 }
 function rlStrike(u, T, C) {
-  const big = u.abT > 0 && u.c === 'verity', dmg = C.dmg * (u.chg ? 2 : 1) * (big ? C.champ.mul : 1); u.chg = 0; u.run = 0;
+  // (a Sapper's blows on buildings and towers, a Tinner's on towers)
+  const big = u.abT > 0 && u.c === 'verity', dmg = C.dmg * (u.chg ? 2 : 1) * (big ? C.champ.mul : 1) * (C.bx && (T.k || T.bld) ? C.bx : 1) * (C.tw != null && T.k ? C.tw : 1); u.chg = 0; u.run = 0; u.hits = (u.hits || 0) + 1;
   if (C.ab === 'bomb') { rlBlast(u.side, u.x, u.y, C.sp || 1.2, C.dmg, 1, false); u.hp = 0; u.boom = 1; rlFx('boom', { c: u.c, x: u.x, y: u.y, side: u.side, r: C.sp || 1.2 }); return; }
   if (C.ab === 'burst') { const bx = T.k ? u.x : T.x, by = T.k ? u.y : T.y; rlBlast(u.side, bx, by, C.sp || 1.5, C.dmg, 1, true); u.hp = 0; u.boom = 1; rlFx('burst', { c: u.c, x: bx, y: by, side: u.side, r: C.sp || 1.5 }); return; }
   if (C.ab === 'ramp') { rlHurt(T, dmg * [1, 3, 8][u.rp || 0], u.side); return; }
   if (C.rng >= 1.2) {
-    const k = RL_SHOT[u.c] || 'shot', h = u.air ? 2.2 : u.bld ? 1.2 : 0, d = rlD(u, T), arc = RL_ARC[k];
-    RL.P.push({ id: RL.nid++, k, side: u.side, sx: u.x + Math.sin(u.face) * u.size * 0.6, sy: u.y + Math.cos(u.face) * u.size * 0.6, x: u.x, y: u.y, tx: T.x, ty: T.y, t: 0,
-      dur: Math.max(0.12, d / (RL_PSPD[k] || 12)) + (arc ? 0.25 : 0), tg: arc ? 0 : T.id, dmg, sp: C.sp || 0, c: u.c, tw: 1, air: C.tg === 'any' ? 1 : 0, h, slow: C.ab === 'slowhit',
-      from: C.ab === 'drain' ? u.id : 0, ch: C.ab === 'chain' ? C.ch || 2 : 0 });
+    const k = RL_SHOT[u.c] || 'shot', h = u.air ? 2.2 : u.bld ? 1.2 : 0, arc = RL_ARC[k];
+    const shoot = (E, dm) => { const d = rlD(u, E); RL.P.push({ id: RL.nid++, k, side: u.side, sx: u.x + Math.sin(u.face) * u.size * 0.6, sy: u.y + Math.cos(u.face) * u.size * 0.6, x: u.x, y: u.y, tx: E.x, ty: E.y, t: 0,
+      dur: Math.max(0.12, d / (RL_PSPD[k] || 12)) + (arc ? 0.25 : 0), tg: arc ? 0 : E.id, dmg: dm, sp: C.sp || 0, c: u.c, tw: 1, air: C.tg === 'any' ? 1 : C.tg === 'air' ? 2 : 0, h, slow: C.ab === 'slowhit',
+      from: C.ab === 'drain' ? u.id : 0, ch: C.ab === 'chain' ? C.ch || 2 : 0, rl: C.ab === 'reel' ? u.id : 0 }); };
+    shoot(T, dmg);
+    // a volley: a shot each for the others in reach too, the nearest first
+    if (C.ab === 'volley' && C.vn > 1) {
+      const more = RL.U.concat(RL.T).filter(e => e !== T && rlCanHit(C.tg, u.side, e) && rlD(u, e) - rlR(e) - u.size * 0.6 <= C.rng).sort((a, b) => rlD(u, a) - rlD(u, b)).slice(0, C.vn - 1);
+      for (const e of more) shoot(e, C.dmg * (C.tw != null && e.k ? C.tw : 1));
+    }
     return;
   }
   if (C.ab === 'spin') {
@@ -599,6 +679,10 @@ function rlStrike(u, T, C) {
   }
   if (C.ab === 'drain' && u.hp > 0) { u.hp = Math.min(u.max, u.hp + dmg * 0.5); rlFx('heal', { c: u.c, x: u.x, y: u.y, side: u.side, r: 0 }); }
   if (C.ab === 'slowhit' && !T.k) T.slow = Math.max(T.slow, 2);
+  // the third set's blows up close: a Sea Urchin's spines answer, a Wrestler throws, a Bellman's third blow rings
+  if (!T.k && RL_CARD[T.c] && RL_CARD[T.c].ab === 'thorns' && T.hp > 0) rlHurt(u, RL_CARD[T.c].th || 0, T.side);
+  if (C.ab === 'knock' && !T.k && !T.bld && T.hp > 0) { const d = rlD(u, T) || 1e-3; rlDrag(T, T.x + (T.x - u.x) / d * (C.kb || 1), T.y + (T.y - u.y) / d * (C.kb || 1)); T.stun = Math.max(T.stun, 0.3); }
+  if (C.ab === 'stunhit' && u.hits % (C.nth || 3) === 0 && !T.k && !T.bld) { T.stun = Math.max(T.stun, C.st || 1); T.lock = 0; rlFx('ring', { c: u.c, x: T.x, y: T.y, side: u.side, r: 1.2 }); }
   rlFx('hit', { c: u.c, x: T.x, y: T.y, side: u.side, r: dmg >= 200 ? 2 : dmg >= 110 ? 1 : 0 });
 }
 // everyone keeps a little apart: walkers push each other (the heavier give less), towers and buildings stand firm
@@ -629,7 +713,7 @@ function rlTowersTick(dt) {
   for (const t of RL.T) {
     if (t.hp <= 0) continue;
     if (t.k === 'great' && !t.awake) { if (t.hp < t.max || RL.T.some(o => o.side === t.side && o.k === 'lamp' && o.hp <= 0)) t.awake = true; else continue; }
-    const S = RL_TW[t.k]; if (t.cd > 0) t.cd -= dt;
+    const S = RL_TW[t.k]; if (t.cd > 0) t.cd -= dt * (RL.tws && RL.tws[t.side] > 0 ? 1.5 : 1);
     let T = t.tg ? RL.by.get(t.tg) : null;
     const ok = e => e && !e.k && e.side !== t.side && e.hp > 0 && !(e.cloak > 0) && e.dep <= 0.3 && rlD(t, e) - e.size * 0.5 <= S.rng;
     if (!ok(T)) { T = null; let bd = 1e9; for (const u of RL.U) if (ok(u)) { const d = rlD(t, u); if (d < bd) { bd = d; T = u; } } }
@@ -648,12 +732,25 @@ function rlShots(dt) {
     if (T && T.hp > 0) { p.tx = T.x; p.ty = T.y; }
     const f = Math.min(1, p.t / p.dur); p.x = p.sx + (p.tx - p.sx) * f; p.y = p.sy + (p.ty - p.sy) * f;
     if (f < 1) { keep.push(p); continue; }
-    if (p.k === 'lob' || p.k === 'keg') { rlBlast(p.side, p.tx, p.ty, p.sp, p.dmg, p.tw, true); rlFx('boom', { c: p.c, x: p.tx, y: p.ty, side: p.side, r: p.sp }); continue; }
-    if (p.sp) { rlBlast(p.side, p.tx, p.ty, p.sp, p.dmg, 1, !!p.air); rlFx('boom', { c: p.c, x: p.tx, y: p.ty, side: p.side, r: p.sp * 0.6 }); continue; }
+    const PC = RL_CARD[p.c];
+    if (RL_LOB[p.k]) {
+      rlBlast(p.side, p.tx, p.ty, p.sp, p.dmg, p.tw, true); rlFx('boom', { c: p.c, x: p.tx, y: p.ty, side: p.side, r: p.sp });
+      // (a Carcass Shot leaves the ground burning)
+      if (PC && PC.burn) RL.Z.push({ id: RL.nid++, k: 'fire', side: p.side, x: p.tx, y: p.ty, t: 0, dur: PC.bdur || 4, r: p.sp, dmg: PC.burn, tw: p.tw, gnd: 1, acc: 0 });
+      continue;
+    }
+    if (p.sp) {
+      if (p.air === 2) rlBlastAir(p.side, p.tx, p.ty, p.sp, p.dmg); else rlBlast(p.side, p.tx, p.ty, p.sp, p.dmg, 1, !!p.air);
+      // (an Apothecary's bottle sickens what it splashed)
+      if (PC && PC.ab === 'sting') for (const e of rlEnemiesIn(p.side, p.tx, p.ty, p.sp, false, !!p.air)) { e.psn = PC.pd || 3; e.psnD = PC.ps || 0; }
+      rlFx((PC && PC.fx) || 'boom', { c: p.c, x: p.tx, y: p.ty, side: p.side, r: PC && PC.fx === 'bolt' ? 0 : PC && PC.fx ? p.sp : p.sp * 0.6 }); continue;
+    }
     if (T && T.hp > 0) {
       rlHurt(T, p.dmg, p.side); if (p.slow && !T.k) T.slow = Math.max(T.slow, 2); rlFx('hit', { c: p.c || p.k, x: p.tx, y: p.ty, side: p.side, r: p.dmg >= 200 ? 2 : p.dmg >= 110 ? 1 : 0 });
       // a Siren's song mends her by half of what it dealt
       if (p.from) { const S = RL.by.get(p.from); if (S && S.hp > 0) { S.hp = Math.min(S.max, S.hp + p.dmg * 0.5); S.mendT = 0.4; rlFx('heal', { c: S.c, x: S.x, y: S.y, side: S.side, r: 0 }); } }
+      // a Whaler's line hauls what his iron stuck in towards him (never nearer than a tile)
+      if (p.rl && !T.k && !T.bld && T.hp > 0) { const S = RL.by.get(p.rl); if (S && S.hp > 0) { const d = rlD(S, T), pull = Math.min((RL_CARD[S.c].reel || 2), Math.max(0, d - 1)); if (pull > 0.05) { rlDrag(T, T.x + (S.x - T.x) / d * pull, T.y + (S.y - T.y) / d * pull); T.stun = Math.max(T.stun, 0.25); } } }
       // the Stormcaller's lightning leaps on to the nearest not yet struck, within 3 tiles of the last, at full damage
       if (p.ch) {
         const done = new Set([T.id]), pts = [[T.x, T.y]]; let last = T;
@@ -677,6 +774,8 @@ function rlDeaths() {
     const C = RL_CARD[u.c];
     if (C.ab === 'revive' && !u.rv && !u.boom) { u.rv = 1; u.hp = u.max * 0.5; u.stun = 1.2; u.tg = 0; u.st = 'idle'; rlFx('revive', { c: u.c, x: u.x, y: u.y, side: u.side }); keep.push(u); continue; }
     if (!u.boom) rlFx('die', { c: u.c, x: u.x, y: u.y, side: u.side, r: u.air ? 1 : 0 });
+    // the Bloater bursts where he falls
+    if (C.ab === 'deathblast' && !u.boom) { u.boom = 1; rlBlast(u.side, u.x, u.y, C.br || 2, C.bd || 0, 0.5, false); rlFx('boom', { c: u.c, x: u.x, y: u.y, side: u.side, r: C.br || 2 }); }
     if (C.champ && RL.ch && RL.ch[u.side].u === u.id) { RL.queue[u.side].push(u.c); RL.ch[u.side] = rlChNew(); }
     // the Crab Mother's brood scatters from where she fell
     if (C.ab === 'deathspawn' && RL_CARD[C.sp] && !(RL.n3 && !RL.alive[u.side])) for (let i = 0, n = C.sn || 1; i < n; i++) {
@@ -724,11 +823,12 @@ function rlQuit() {
 
 // ---------- the snapshot (host to guest) ----------
 const rlQ = v => Math.round(v * 10);
-const RL_CI = {}, RL_CALL = RL_CARDS.concat(RL_CHAMPS); RL_CALL.forEach((c, i) => { RL_CI[c.id] = i; });
+// (the cards' numbers on the wire: the first 64, the champions, then the third set, so the old ones keep theirs)
+const RL_CI = {}, RL_CALL = RL_CARDS.slice(0, 64).concat(RL_CHAMPS, RL_CARDS.slice(64)); RL_CALL.forEach((c, i) => { RL_CI[c.id] = i; });
 const rlCi = c => c in RL_CI ? RL_CI[c] : -1;
 const rlCo = i => i >= 0 && RL_CALL[i] ? RL_CALL[i].id : '';
 function rlSnap() {
-  const fl = u => (u.air ? 1 : 0) | (u.bld ? 2 : 0) | (u.cloak > 0 ? 4 : 0) | (u.slow > 0 ? 8 : 0) | (u.stun > 0 ? 16 : 0) | (u.fog ? 32 : 0) | (u.chg ? 64 : 0) | (u.dep > 0 ? 128 : 0) | (u.rv ? 256 : 0) | (u.hs ? 512 : 0) | (u.ral ? 1024 : 0) | (u.tar ? 2048 : 0) | (u.mend ? 4096 : 0) | (u.abT > 0 ? 8192 : 0);
+  const fl = u => (u.air ? 1 : 0) | (u.bld ? 2 : 0) | (u.cloak > 0 ? 4 : 0) | (u.slow > 0 ? 8 : 0) | (u.stun > 0 ? 16 : 0) | (u.fog ? 32 : 0) | (u.chg ? 64 : 0) | (u.dep > 0 ? 128 : 0) | (u.rv ? 256 : 0) | (u.hs ? 512 : 0) | (u.ral ? 1024 : 0) | (u.tar ? 2048 : 0) | (u.mend ? 4096 : 0) | (u.abT > 0 ? 8192 : 0) | (u.mkT > 0 ? 16384 : 0) | (u.psn > 0 ? 32768 : 0);
   // (a unit's shell left and a lens's ramp go on the end, only when there's something to say)
   const ux = u => u.sh > 0 || u.rp ? [Math.round(u.sh || 0), u.rp | 0] : [];
   // (the extra points of a leap or a chain, in tenths)
@@ -765,8 +865,8 @@ function rlApply(s) {
     u.px = o ? o.px + (o.x - o.px) * a : x; u.py = o ? o.py + (o.y - o.py) * a : y;
     u.c = rlCo(e[1]); u.side = e[2]; u.x = x; u.y = y; u.hp = e[5]; const f = e[6];
     u.air = !!(f & 1); u.bld = !!(f & 2); u.cloak = f & 4 ? 1 : 0; u.slow = f & 8 ? 1 : 0; u.stun = f & 16 ? 1 : 0; u.fog = f & 32 ? 1 : 0; u.chg = f & 64 ? 1 : 0; u.dep = f & 128 ? 1 : 0; u.rv = f & 256 ? 1 : 0;
-    u.hs = f & 512 ? 1 : 0; u.ral = f & 1024 ? 1 : 0; u.tar = f & 2048 ? 1 : 0; u.mend = f & 4096 ? 1 : 0; u.mendT = u.mend; u.abT = f & 8192 ? 1 : 0; u.sh = e[11] || 0; u.rp = e[12] || 0;
-    u.face = e[7] / 20; u.st = RL_ST[e[8]] || 'idle'; u.tg = e[9]; u.max = e[10]; u.size = (RL_CARD[u.c] || {}).size || 0.4;
+    u.hs = f & 512 ? 1 : 0; u.ral = f & 1024 ? 1 : 0; u.tar = f & 2048 ? 1 : 0; u.mend = f & 4096 ? 1 : 0; u.mendT = u.mend; u.abT = f & 8192 ? 1 : 0; u.mkT = f & 16384 ? 1 : 0; u.psn = f & 32768 ? 1 : 0; u.sh = e[11] || 0; u.rp = e[12] || 0;
+    u.face = e[7] / 20; u.st = RL_ST[e[8]] || 'idle'; u.tg = e[9]; u.max = e[10]; u.size = (RL_CARD[u.c] || {}).size || 0.4; u.swim = (RL_CARD[u.c] || {}).ab === 'swim';
     return u;
   });
   RL.P = s.P.map(e => ({ id: e[0], k: RL_PK[e[1]] || 'shot', side: e[2], sx: d(e[3]), sy: d(e[4]), tx: d(e[5]), ty: d(e[6]), t: e[7] / 100, dur: e[8] / 100, c: rlCo(e[9]), h: d(e[10]), tg: e[11] }));
@@ -888,7 +988,11 @@ function rlSnd(k, o) {
       const c = o.c, pk = o.p;
       if (pk === 'bolt') { if (!P('beam', { vol: 0.12, gap: 0.12 })) tone(1200, 'sine', 0.002, 0.04, 0.12, { to: 2200 }); }
       else if (c === 'harpooner') P('harpoon', { vol: 0.3, gap: 0.15 }) || noise('bandpass', 1200, 2, 0.002, 0.08, 0.1);
-      else if (c === 'coastguard') P('longarm', { vol: 0.25, gap: 0.12 }) || noise('highpass', 1500, 1, 0.001, 0.12, 0.08);
+      else if (c === 'coastguard' || c === 'icefolk') P('longarm', { vol: 0.25, gap: 0.12 }) || noise('highpass', 1500, 1, 0.001, 0.12, 0.08);
+      else if (c === 'duckfoot' || c === 'freebooter') P('pepperbox', { vol: 0.22, gap: 0.15 }) || noise('highpass', 1800, 1, 0.001, 0.1, 0.06);
+      else if (c === 'whaler') P('harpoon', { vol: 0.3, gap: 0.15 }) || noise('bandpass', 1200, 2, 0.002, 0.08, 0.1);
+      else if (c === 'fieldgun' || c === 'carronade' || c === 'puntgun') P('cannon', { vol: 0.25, gap: 0.2 }) || sfxCannon();
+      else if (c === 'stelmo' || c === 'stormmast' || c === 'thunderhead') P('stormbolt', { vol: 0.25, gap: 0.3 }) || noise('highpass', 1800, 0.7, 0.002, 0.2, 0.3);
       else if (c === 'lightkeeper') P('flaregun', { vol: 0.3, gap: 0.2 }) || noise('bandpass', 900, 1, 0.002, 0.1, 0.2);
       else if (c === 'battery') P('cannon', { vol: 0.25, gap: 0.2 }) || sfxCannon();
       else if (c === 'swivel') P('pepperbox', { vol: 0.2, gap: 0.15 }) || noise('highpass', 1800, 1, 0.001, 0.1, 0.06);
@@ -897,7 +1001,8 @@ function rlSnd(k, o) {
       else if (c === 'stormcaller') P('stormbolt', { vol: 0.3, gap: 0.3 }) || noise('highpass', 1800, 0.7, 0.002, 0.2, 0.3);
       else P('swish', { vol: 0.18, gap: 0.12 });
     }
-    else if (k === 'card') { const s = { gulls: 'gull', diver: 'diver', mooncusser: 'mooncusser', keelback: 'keelback', crabking: 'bosscrab', kelp: 'moan', fogwraith: 'moan' }[o.c]; if (s) P(s, { vol: s === 'bosscrab' ? 0.15 : 0.3, gap: 0.5 }); }
+    else if (k === 'card') { const s = { gulls: 'gull', diver: 'diver', mooncusser: 'mooncusser', keelback: 'keelback', crabking: 'bosscrab', kelp: 'moan', fogwraith: 'moan',
+      tern: 'gull', skua: 'gull', oystercatchers: 'gull', starlings: 'gull', albatross: 'gull', oldkeel: 'bosscrab', fogkeeper: 'moan', drownedcaptain: 'moan', bloater: 'moan', piper: 'moan' }[o.c]; if (s) P(s, { vol: s === 'bosscrab' ? 0.15 : 0.3, gap: 0.5 }); }
   } catch (e) {}
 }
 // the events that make a sound, new since last time (the same on the host and the guest)
@@ -909,7 +1014,9 @@ function rlFxSound() {
     if (f.id <= RL.sndSeen) continue; hi = Math.max(hi, f.id);
     const C = RL_CARD[f.c];
     if (f.k === 'deploy') { rlSnd(C && C.type === 'building' ? 'build' : 'deploy', { vol: mine(f.side) ? 1 : 0.6 }); rlSnd('card', { c: f.c }); if (f.c === 'verity') rlSnd('verity'); }
-    else if (f.k === 'spell') rlSnd(!C ? 'spell' : C.ab === 'lob' || C.ab === 'summon' ? 'launch' : C.ab === 'wave' || C.ab === 'pull' || C.ab === 'whirl' ? 'wave' : C.ab === 'haar' || C.ab === 'dot' ? 'haar' : C.ab === 'bolts' || C.ab === 'mend' || C.ab === 'haste' ? 'spell' : 'flare');
+    else if (f.k === 'spell') rlSnd(!C ? 'spell' : C.ab === 'lob' || C.ab === 'summon' ? 'launch' : C.ab === 'wave' || C.ab === 'pull' || C.ab === 'whirl' || C.ab === 'gust' || C.ab === 'quake' ? 'wave' : C.ab === 'haar' || C.ab === 'dot' || C.ab === 'rise' ? 'haar' : C.ab === 'bolts' || C.ab === 'mend' || C.ab === 'haste' || C.ab === 'ward' || C.ab === 'mark' || C.ab === 'wicks' ? 'spell' : C.ab === 'stun' && !C.dmg ? 'haar' : 'flare');
+    else if (f.k === 'ward') { if (C && C.ab === 'ward') rlSnd('heal'); }
+    else if (f.k === 'flak') rlSnd('boom', { vol: 0.5 });
     else if (f.k === 'champ') rlSnd('champ', { c: f.c });
     else if (f.k === 'burst' || f.k === 'summon') rlSnd('boom', { vol: 0.6 });
     else if (f.k === 'chain') rlSnd('bolt');
@@ -933,7 +1040,7 @@ function rlFxSound() {
   RL.sndSeen = hi;
   // the shots, as each leaves
   let ph = RL.sndP || 0;
-  for (const p of RL.P) if (p.id > (RL.sndP || 0)) { ph = Math.max(ph, p.id); if (p.k !== 'lob' && p.k !== 'keg') rlSnd('shot', { c: p.c, p: p.k }); }
+  for (const p of RL.P) if (p.id > (RL.sndP || 0)) { ph = Math.max(ph, p.id); if (!RL_LOB[p.k]) rlSnd('shot', { c: p.c, p: p.k }); }
   RL.sndP = ph;
 }
 

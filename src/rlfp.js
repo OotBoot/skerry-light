@@ -272,7 +272,7 @@ function rlfpHud(dt) {
     if (RLFP.meK !== key) {
       if (!RLFP.meK.startsWith(u.id + '|')) rlFace(me.querySelector('canvas'), u.c);
       RLFP.meK = key; me.querySelector('b').textContent = C.n; me.querySelector('s').style.width = (u.hp / u.max * 100).toFixed(1) + '%';
-      me.querySelector('small').textContent = Math.ceil(u.hp) + ' / ' + Math.round(u.max) + (C.ab === 'heal' ? ' · mends all round it' : C.tg === 'build' ? ' · strikes buildings and towers' : C.air ? ' · flies' : '');
+      me.querySelector('small').textContent = Math.ceil(u.hp) + ' / ' + Math.round(u.max) + (C.ab === 'heal' ? ' · mends all round it' : C.tg === 'build' ? ' · strikes buildings and towers' : C.air ? ' · flies' : C.ab === 'swim' ? ' · swims the race' : '');
     }
     me.hidden = false;
   } else me.hidden = true;

@@ -106,7 +106,7 @@ function rl3Drag(u, nx, ny) {
     const b0 = rl3Bank(u.x, u.y), good = (x, y) => rl3Strip(x, y) < 0 && rl3Bank(x, y) === b0 && Math.hypot(x - RL3C.CX, y - RL3C.CY) >= RL3C.P;
     if (!good(nx, ny)) { let lo = 0, hi = 1; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (good(u.x + (nx - u.x) * m, u.y + (ny - u.y) * m)) lo = m; else hi = m; } tx = u.x + (nx - u.x) * lo; ty = u.y + (ny - u.y) * lo; }
   }
-  u.px = u.x; u.py = u.y; u.x = tx; u.y = ty; rl3Water(u); u.lock = 0;
+  u.px = u.x; u.py = u.y; u.x = tx; u.y = ty; rlWater(u); u.lock = 0;   // (rlWater: a swimmer stays where it is)
 }
 // where a walker heads for, to reach (tx, ty): over the causeway between the two rocks if they differ
 function rl3Way(u, tx, ty) {
@@ -128,7 +128,7 @@ function rl3CanPlace(side, c, x, y) {
   const C = RL_CARD[c]; if (!C || !(Math.hypot(x - RL3C.CX, y - RL3C.CY) <= RL3C.R - 0.4)) return false;
   if (C.type === 'spell' && C.ab !== 'summon') return true;
   if (!RL.alive[side] || rl3Wet(x, y) || rl3Strip(x, y, RL3C.WH + 0.1) >= 0) return false;
-  const b = rl3Bank(x, y); let ok = b === side;
+  const b = rl3Bank(x, y); let ok = b === side || !!C.anyw;   // (a Tinner and the Wreckers' Lights go down on any rock)
   if (!ok) { const k = rl3Shared(side, b), [a, q] = rl3Loc(k, x, y), L = RL.T.find(t => t.side === b && t.k === 'lamp' && t.lane === k); ok = (!L || L.hp <= 0) && a > 0 && Math.abs(q) < RL3C.WH + RL3C.POCKET; }
   if (!ok) return false;
   for (const t of RL.T) if (t.hp > 0 && Math.hypot(x - t.x, y - t.y) < t.r + 0.35) return false;
@@ -232,7 +232,7 @@ function rl3BotTick(dt, side) {
   if (typeof rlBotChamp === 'function' && rlBotChamp(side, L)) return;
   const G = RL.T.find(t => t.side === side && t.k === 'great'); if (!G) return;
   const oil = RL.oil[side], hand = RL.hand[side].map(c => RL_CARD[c]).filter(Boolean), can = C => C && C.cost <= oil + 1e-6;
-  const foes = RL.U.filter(u => u.side !== side && u.hp > 0), mine = RL.U.filter(u => u.side === side && u.hp > 0);
+  const foes = RL.U.filter(u => u.side !== side && u.hp > 0 && !(u.cloak > 100)), mine = RL.U.filter(u => u.side === side && u.hp > 0);
   const jit = v => v + (Math.random() - 0.5) * 2 * L.slop;
   // set down at (x, y), or a little nearer the Great Light if that isn't allowed
   const play = (C, x, y) => { x = jit(x); y = jit(y); for (let k = 0; k < 8; k++) { const f = k * 0.13; if (rlPlay(side, C.id, x + (G.x - x) * f, y + (G.y - y) * f)) return true; } return false; };
@@ -249,9 +249,9 @@ function rl3BotTick(dt, side) {
     const near = mine.filter(u => !u.bld && laneOf(u) === lane && rl3Bank(u.x, u.y) === side).reduce((a, u) => a + u.hp, 0);
     if (w > near * 0.7) {
       const cx = T.reduce((a, u) => a + u.x, 0) / T.length, cy = T.reduce((a, u) => a + u.y, 0) / T.length;
-      let opts = hand.filter(C => can(C) && C.type !== 'spell' && !rlBotNoFight(C) && (!air || C.tg === 'any' && C.dmg > 0));
-      if (air && !opts.length) opts = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0 && C.ab !== 'wave' && C.ab !== 'pull' && C.ab !== 'whirl');
-      if (!air) opts = opts.filter(C => C.tg !== 'build');
+      let opts = hand.filter(C => can(C) && C.type !== 'spell' && !rlBotNoFight(C) && (!air || (C.tg === 'any' || C.tg === 'air') && C.dmg > 0));
+      if (air && !opts.length) opts = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0 && C.ab !== 'wave' && C.ab !== 'pull' && C.ab !== 'whirl' && C.ab !== 'quake' && !C.burn && !(C.ab === 'gust' && !T.every(u => u.air)));
+      if (!air) opts = opts.filter(C => C.tg !== 'build' && C.tg !== 'air');
       if (opts.length) {
         const C = Math.random() < L.rnd ? opts[(Math.random() * opts.length) | 0] : opts.sort((a, b) => rlBotVal(b) / b.cost - rlBotVal(a) / a.cost + (a.cost - b.cost) * (w > 1500 ? -0.4 : 0.15))[0];
         if (C.type === 'spell') { if (rlPlay(side, C.id, cx, cy)) return; }
@@ -260,7 +260,7 @@ function rl3BotTick(dt, side) {
     }
   }
   // ---- 2. a spell on a clump; 3. a tower low enough to finish
-  const spells = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0);
+  const spells = hand.filter(C => can(C) && C.type === 'spell' && C.dmg > 0 && C.ab !== 'gust');
   for (const C of spells) {
     let best = null, bv = 0; const D = rlBotDmg(C), walk = C.ab === 'pull' || C.ab === 'whirl';
     for (const u of foes) {
@@ -272,6 +272,8 @@ function rl3BotTick(dt, side) {
     if (best && bv >= (C.ab === 'bolts' ? C.cost * 0.75 : C.cost * 0.9) && rlPlay(side, C.id, best[0], best[1])) return;
   }
   for (const C of spells) { const t = RL.T.filter(t => t.side !== side && t.hp > 0 && t.hp <= rlBotDmg(C) * C.tw).sort((a, b) => a.hp - b.hp)[0]; if (t && rlPlay(side, C.id, t.x, t.y)) return; }
+  // ---- 3a. the third set's own tricks (src/rlbot.js)
+  if (rlBotThird(side, hand, oil, foes, mine, known, !threat.length)) return;
   // ---- 3b. Lamp Oil on my hurt fighters, Fair Wind on a push
   for (const C of hand.filter(C => can(C) && (C.ab === 'mend' || C.ab === 'haste'))) {
     let best = null, bv = 0;
@@ -309,7 +311,13 @@ function rl3BotTick(dt, side) {
     if (bl && lamp) { if (play(bl, G.x + (lamp.x - G.x) * 0.6, G.y + (lamp.y - G.y) * 0.6)) return; }
   }
   // ---- 5. never waste oil
-  if (oil >= 9.7) { const C = hand.filter(C => can(C) && C.type === 'troop' && C.ab !== 'heal').sort((a, b) => a.cost - b.cost)[0]; if (C) play(C, back[0], back[1]); }
+  if (oil >= 9.7) {
+    const C = hand.filter(C => can(C) && C.type === 'troop' && C.ab !== 'heal').sort((a, b) => a.cost - b.cost)[0]; if (C) { play(C, back[0], back[1]); return; }
+    // (a hand with no troop in it: a building by the Great Light, else a striking spell on the weakest tower of a rival's)
+    const Bd = hand.filter(C => can(C) && C.type === 'building').sort((a, b) => a.cost - b.cost)[0]; if (Bd && play(Bd, G.x + rl3Fwd(side)[0] * 2.5, G.y + rl3Fwd(side)[1] * 2.5)) return;
+    const Sp = hand.filter(C => can(C) && C.type === 'spell' && C.dmg * C.tw > 0).sort((a, b) => a.cost - b.cost)[0], t = RL.T.filter(t => t.side !== side && t.hp > 0 && RL.alive[t.side]).sort((a, b) => a.hp - b.hp)[0];
+    if (Sp && t) rlPlay(side, Sp.id, t.x, t.y);
+  }
 }
 
 // ---------- the skerry in 3D (src/rl3d.js shows it in place of the two rocks while RL.n3) ----------

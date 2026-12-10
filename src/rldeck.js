@@ -7,7 +7,7 @@
 // (src/rlcrates.js, hooked into src/crates.js beside the golf's), and like every save there it is only ever merged,
 // never replaced. This file loads it; src/rlcrates.js checks the skins in it once it knows them.
 //
-// The decks. Three slots, Deck 1 to 3, each exactly 8 different cards from the 64 in src/rlcards.js, and the one you
+// The decks. Three slots, Deck 1 to 3, each exactly 8 different cards from the 124 in src/rlcards.js, and the one you
 // last chose is the one you play (rlDeckMine()). A fresh slot holds the starter deck (RL_DEFAULT_DECK). An id that is
 // no longer a card, a duplicate or a short deck is mended from the starter deck on load, so a deck is always whole.
 //
@@ -74,21 +74,26 @@ function rlCardWords(id) {
   const c = rlCardById(id); if (!c) return { rows: [], ab: '' };
   const rows = [], sp = v => v >= 1.8 ? 'Very fast' : v >= 1.3 ? 'Fast' : v >= 0.95 ? 'Medium' : 'Slow';
   const reach = r => r < 1.2 ? 'Close quarters' : r + ' tiles';
-  const tg = { ground: 'Troops on the ground, and buildings', any: 'Anything, flyers too', build: 'Only buildings and towers' };
+  const tg = { ground: 'Troops on the ground, and buildings', any: 'Anything, flyers too', build: 'Only buildings and towers', air: c.type === 'building' ? 'Only flyers' : 'Only flyers, and the towers when there are none' };
   const every = (d, h) => d + (h ? ' every ' + h + ' s' : '') + (h ? ' (' + Math.round(d / h) + ' a second)' : '');
   const S = c.sp && rlCardById(c.sp), sn = c.sn || 1, them = (n, C) => n > 1 ? n + ' ' + (C ? C.n : c.sp) : (C ? C.n : c.sp);
   if (c.type === 'troop') {
     rows.push(['Comes', c.cnt > 1 ? c.cnt + ' of them' : 'Alone']);
     rows.push(['Hit points', c.hp + (c.cnt > 1 ? ' each' : '')]);
     if (c.sh) rows.push(['Shell', c.sh + ', spent before its hit points']);
+    if (c.arm) rows.push(['Armour', c.arm + ' off every hit on it (never more than three quarters of the hit)']);
+    if (c.th) rows.push(['Spines', c.th + ' back to whoever strikes it up close']);
     if (c.ab === 'heal') rows.push(['Mends', c.hl + ' a second, every friend within ' + c.rng + ' tiles']);
     else if (c.ab === 'burst') rows.push(['Damage', c.dmg + ' once, as it bursts, ' + c.sp + ' tiles round']);
-    else rows.push(['Damage', every(c.dmg, c.hit) + (c.ab === 'spin' ? ', on everyone within ' + c.sp + ' tiles of it' : c.sp && typeof c.sp === 'number' ? ', splashing ' + c.sp + ' tiles round' : '') + (c.ab === 'chain' ? ', leaping on to ' + c.ch + ' more' : '')]);
+    else rows.push(['Damage', every(c.dmg, c.hit) + (c.ab === 'spin' ? ', on everyone within ' + c.sp + ' tiles of it' : c.sp && typeof c.sp === 'number' ? ', splashing ' + c.sp + ' tiles round' : '') + (c.ab === 'chain' ? ', leaping on to ' + c.ch + ' more' : '') + (c.ab === 'volley' ? ', at up to ' + c.vn + ' at once' : '') + (c.bx ? '; ' + c.dmg * c.bx + ' to buildings and towers' : '') + (c.tw != null ? '; ' + Math.round(c.dmg * c.tw) + ' to towers' : '')]);
     if (c.ab !== 'heal') rows.push(['Reach', reach(c.rng)]);
     if (c.ab === 'leap') rows.push(['Pounce', 'Up to ' + c.lp + ' tiles']);
     rows.push(['Speed', sp(c.spd)]);
     rows.push(['Goes for', c.ab === 'heal' ? 'Its friends: it keeps beside them' : tg[c.tg] || c.tg]);
-    rows.push(['Moves', c.air ? 'Flies, straight over the race; only what hits flyers can touch it' : 'On foot, over the causeways']);
+    rows.push(['Moves', c.air ? 'Flies, straight over the race; only what hits flyers can touch it' : c.ab === 'swim' ? 'On foot, and straight through the race: it needs no causeway' : 'On foot, over the causeways']);
+    if (c.anyw) rows.push(['Where', 'Either rock, but not on a causeway']);
+    if (c.ab === 'brood' && S) rows.push(['Calls', (sn > 1 ? sn + ' of the ' : 'One of the ') + S.n + ' every ' + c.ev + ' s']);
+    if (c.ab === 'deathblast') rows.push(['When it falls', 'Bursts for ' + c.bd + ', ' + c.br + ' tiles round (towers half)']);
     if (c.ab === 'deathspawn' && S) rows.push(['When it falls', them(sn, S) + ' come out']);
   } else if (c.type === 'spell') {
     rows.push(['Where', 'Anywhere on the rocks or the race']);
@@ -96,13 +101,22 @@ function rlCardWords(id) {
     if (c.dur) rows.push(['Lasts', c.dur + ' seconds']);
     if (c.ab === 'dot') { rows.push(['Damage', c.dmg + ' a second to troops and buildings, ' + c.dmg * c.dur + ' in all']); rows.push(['To towers', Math.round(c.dmg * c.tw) + ' a second (' + Math.round(c.tw * 100) + '%), ' + Math.round(c.dmg * c.tw * c.dur) + ' in all']); }
     else if (c.ab === 'whirl') { rows.push(['Damage', c.dmg + ' every half second (' + c.dmg * 2 + ' a second), ' + c.dmg * 2 * c.dur + ' in all']); rows.push(['To towers', Math.round(c.dmg * 2 * c.tw) + ' a second (' + Math.round(c.tw * 100) + '%)']); }
+    else if (c.ab === 'gust') rows.push(['Damage', c.dmg + ', to flyers only']);
+    else if (c.ab === 'quake') { rows.push(['Damage', c.dmg + ' a second to walkers, ' + c.dmg * c.dur + ' in all']); rows.push(['To buildings', Math.round(c.dmg * c.bx) + ' a second, ' + Math.round(c.dmg * c.bx * c.dur) + ' in all']); rows.push(['To towers', Math.round(c.dmg * c.tw) + ' a second, ' + Math.round(c.dmg * c.tw * c.dur) + ' in all']); }
     else if (c.dmg) { rows.push(['Damage', c.dmg + ' to troops and buildings']); rows.push(['To towers', Math.round(c.dmg * c.tw) + ' (' + Math.round(c.tw * 100) + '%)']); }
+    if (c.burn) rows.push(['Burns', c.burn + ' a second to walkers and buildings for ' + c.bdur + ' s after, ' + c.burn * c.bdur + ' in all']);
+    if (c.ab === 'ward') rows.push(['Shell', c.sh + ' for each of your troops in the circle']);
+    if (c.ab === 'mark') rows.push(['Harm', Math.round(c.mk * 100) + '% more to every enemy troop and building marked']);
+    if (c.ab === 'rise' && S) rows.push(['Brings', Math.round(c.dur / c.ev) + ' of the ' + S.n + ', one every ' + c.ev + ' s (' + S.hp + ' hit points each)']);
     if (c.ab === 'mend') rows.push(['Mends', c.hl + ' a second, ' + c.hl * c.dur + ' in all']);
     if (c.ab === 'summon' && S) rows.push(['Brings', S.n + ' (' + (S.cnt > 1 ? S.cnt + ' of them, ' : '') + S.hp + ' hit points' + (S.cnt > 1 ? ' each' : '') + ')']);
   } else {
     rows.push(['Hit points', String(c.hp)]);
     rows.push(['Lasts', c.life + ' s, wearing down as it stands']);
-    if (c.dmg) {
+    if (c.anyw) rows.push(['Where', 'Either rock, but not on a causeway']);
+    if (c.ab === 'mine') { rows.push(['Damage', c.dmg + ' once, ' + c.sp + ' tiles round, to everything on the ground']); rows.push(['Set off by', 'The first enemy walker within ' + c.rng + ' tiles']); }
+    else if (c.ab === 'heal') rows.push(['Mends', c.hl + ' a second, every friend within ' + c.rng + ' tiles']);
+    else if (c.dmg) {
       rows.push(['Damage', c.ab === 'ramp' ? every(c.dmg, c.hit) + ', climbing to three times that after 2 s on one target and eight times after 4 s' : every(c.dmg, c.hit) + (c.sp ? ', splashing ' + c.sp + ' tiles round' : '')]);
       rows.push(['Range', c.minr ? c.minr + ' to ' + c.rng + ' tiles (nothing nearer)' : reach(c.rng)]);
       rows.push(['Shoots at', c.ab === 'blast' ? 'Walkers all round it' : tg[c.tg] || c.tg]);
@@ -126,13 +140,13 @@ function rlCardWords(id) {
     spawn: 'Calls ' + (sn > 1 ? sn + ' ' + (S ? S.n : 'wreckers') : 'a wrecker') + ' to it every ' + c.ev + ' seconds while it stands.',
     burst: 'Drifts at the nearest enemy, bird or walker or tower, and bursts on it for ' + c.dmg + ' all round (' + c.sp + ' tiles), going out with it.',
     leap: 'Pounces on anything within ' + c.lp + ' tiles on the same rock, and its first bite lands as it does; it can pounce again 3 s later.',
-    shield: 'Its shell soaks the first ' + c.sh + ' damage, whatever strikes it, before its hit points take any.',
+    shield: (c.cnt > 1 ? 'Each one\'s jacket' : 'Its shell') + ' soaks the first ' + c.sh + ' damage, whatever strikes it, before its hit points take any.',
     drain: 'Half of every hit she lands mends her (' + Math.round(c.dmg / 2) + ' a hit).',
     heal: 'Never strikes. Once a second it mends every friend within ' + c.rng + ' tiles by ' + c.hl + ', and it keeps close behind the friend nearest it.',
     spin: 'Each swing lands on every enemy within ' + c.sp + ' tiles of her, not only the one she aims at.',
     rally: 'Friends within 4 tiles of him strike 30% faster.',
-    deathspawn: 'When she falls, ' + them(sn, S) + ' scatter from where she stood.',
-    chain: 'Each bolt strikes its target, then leaps on to ' + c.ch + ' more enemies, each within 3 tiles of the last, at full damage.',
+    deathspawn: c.id === 'crabmother' ? 'When she falls, ' + them(sn, S) + ' scatter from where she stood.' : 'When it falls, ' + them(sn, S) + ' come out of it where it stood.',
+    chain: 'Each bolt strikes its target, then leaps on to ' + (c.ch === 1 ? 'one more enemy within 3 tiles' : c.ch + ' more enemies, each within 3 tiles of the last') + ', at full damage.',
     pull: 'Drags every enemy on foot in the circle to its middle at once (never over the race), then strikes everything there.',
     mend: 'For ' + c.dur + ' seconds your troops in the circle mend ' + c.hl + ' a second.',
     haste: 'For ' + c.dur + ' seconds your troops in the circle move and strike 40% faster.',
@@ -143,14 +157,46 @@ function rlCardWords(id) {
     blast: 'Every ' + c.hit + ' seconds, if a walker is within ' + c.rng + ' tiles, it bellows: ' + c.dmg + ' to every walker there, knocking them ' + c.kb + ' tiles back.',
     ramp: 'It burns hotter the longer it holds one target: three times after 2 s, eight times after 4 s; a new target starts it cool again.',
     oil: 'Gives you one lamp oil every ' + c.ev + ' seconds while it stands. Keep it out of reach at the back.',
+    // the third set (v254)
+    rage: 'Below half its hit points it strikes 60% faster and moves a quarter faster.',
+    thorns: 'Whoever strikes it up close takes ' + c.th + ' back from its spines. Shots from a distance cost them nothing.',
+    siege: 'Its blows do ' + c.bx + ' times the damage to buildings and towers (' + c.dmg * c.bx + ' a blow). It still stops to fight whatever is in its way.',
+    stunhit: 'Every ' + (c.nth === 3 ? 'third' : c.nth + 'th') + ' blow rings, and stuns the troop it lands on for ' + c.st + ' s.',
+    swim: 'Swims the race anywhere, so it needs no causeway and comes at their rock from wherever you like.',
+    sting: 'Its bottles burst ' + c.sp + ' tiles round, and everything splashed takes ' + c.ps + ' a second for ' + c.pd + ' seconds more. A second bottle starts the count again; it doesn\'t stack.',
+    armour: 'Every hit on it does ' + c.arm + ' less, though never less than a quarter of the hit. Small blows barely mark it; big ones still tell.',
+    dig: 'Set him down anywhere on either rock (not on a causeway). He takes a second longer than other troops to come up, and his blows on towers do ' + Math.round((c.tw || 1) * 100) + '%.',
+    volley: 'Each shot goes at up to ' + c.vn + ' enemies in reach at once, a full ball apiece.',
+    guard: 'Friends within ' + c.ar + ' tiles of him take a quarter less damage from everything.',
+    reel: 'Whatever troop his harpoon sticks in is hauled ' + c.reel + ' tiles towards him (never over the race).',
+    knock: 'Each blow throws the troop it lands on ' + c.kb + ' tiles back (never over the race). Buildings and towers stay put.',
+    deathblast: 'When he falls he bursts: ' + c.bd + ' to everything on the ground within ' + c.br + ' tiles, towers half.',
+    brood: 'Every ' + c.ev + ' seconds ' + (sn > 1 ? sn + ' of the ' : 'one of the ') + (S ? S.n : 'drowned') + ' rises beside him, for as long as he stands.',
+    fogaura: 'Fog pours off him: enemy troops within ' + c.ar + ' tiles move and strike 45% slower, as in the haar.',
+    ward: 'Each of your troops in the circle gets a shell that soaks the next ' + c.sh + ' damage. It stays until it\'s spent, and doesn\'t stack.',
+    gust: 'Strikes only flyers, and blows every one in the circle ' + c.kb + ' tiles back from your Great Light. Nothing on the ground feels it.',
+    mark: 'Every enemy troop and building in the circle as it falls is marked for ' + c.dur + ' seconds, wherever it goes, and takes ' + Math.round((c.mk || 0) * 100) + '% more damage from everything.',
+    quake: 'For ' + c.dur + ' seconds the ground in the circle heaves: walkers are slowed and take ' + c.dmg + ' a second, buildings ' + c.bx + ' times that. Flyers feel nothing.',
+    wicks: 'For ' + c.dur + ' seconds every tower of yours shoots half again as fast. Cast it anywhere.',
+    rise: 'For ' + c.dur + ' seconds one of the ' + (S ? S.n : 'drowned') + ' rises somewhere in the circle every ' + c.ev + ' s, on either rock.',
+    mine: 'Nothing can strike it, not even a spell. The first enemy walker within ' + c.rng + ' tiles sets it off: ' + c.dmg + ' to everything on the ground within ' + c.sp + ' tiles. Flyers pass over it.',
   }[c.ab] || '';
+  // (and where an older ability is on a new kind of card, its own words)
+  let ab2 = '';
+  if (c.type === 'building' && c.ab === 'heal') ab2 = 'Once a second it mends every friend within ' + c.rng + ' tiles by ' + c.hl + '. It fires nothing.';
+  else if (c.type === 'building' && c.ab === 'rally') ab2 = 'Friends within 4 tiles of it strike 30% faster. It fires nothing.';
+  else if (c.ab === 'lure' && c.anyw) ab2 = 'Every enemy walker within ' + c.rng + ' tiles turns on it and leaves what it was doing. It goes down on either rock, and burns out in ' + c.life + ' seconds.';
+  else if (c.ab === 'bolts' && c.st) ab2 = 'Strikes the ' + (c.k > 1 ? c.k + ' enemies' : 'one enemy') + ' with the most hit points inside it, and stuns ' + (c.k > 1 ? 'them' : 'it') + ' for ' + c.st + ' s (a tower is only struck).';
+  else if (c.ab === 'lob' && c.burn) ab2 = 'Lands ' + c.fl + ' s after you cast it, then the ground there burns for ' + c.bdur + ' seconds, ' + c.burn + ' a second to walkers and buildings.';
+  else if (c.ab === 'stun' && !c.dmg) ab2 = 'Every enemy troop in the circle, flyers too, stands stunned for ' + c.st + ' seconds. Buildings and towers go on shooting.';
+  else if (c.ab === 'heal' && c.air) ab2 = 'Never strikes. Once a second it mends every friend within ' + c.rng + ' tiles by ' + c.hl + ', flying over whoever leads.';
   if (c.champ) {
     const A = c.champ;
     rows.unshift(['Champion', 'One a deck. Its card comes round again only once it has fallen']);
     rows.push(['Ability', A.n + ': ' + A.cost + ' oil, then ' + A.cd + ' s to come back']);
     return { rows, ab: A.n + '. ' + A.d + (c.id === 'verity' ? ' And always: nothing slows him or stuns him.' : '') + ' Tap the round button over your hand (or Q) while ' + (c.id === 'maren' ? 'she' : 'he') + '\u2019s on the field.' };
   }
-  return { rows, ab };
+  return { rows, ab: ab2 || ab };
 }
 
 // ---------- the builder ----------
@@ -220,7 +266,7 @@ function rlDeckRender() {
   // its shape
   const cs = deck.map(rlCardById).filter(Boolean), avg = cs.reduce((a, c) => a + c.cost, 0) / Math.max(1, cs.length);
   const four = cs.map(c => c.cost).sort((a, b) => a - b).slice(0, 4).reduce((a, v) => a + v, 0);
-  const air = cs.filter(c => c.tg === 'any' && c.type !== 'spell' || c.type === 'spell' && c.dmg > 0).length;
+  const air = cs.filter(c => (c.tg === 'any' || c.tg === 'air') && c.type !== 'spell' && c.dmg > 0 || c.type === 'spell' && c.dmg > 0 && c.ab !== 'quake').length;
   const mix = { troop: 0, spell: 0, building: 0 }; for (const c of cs) mix[c.type]++;
   $('rlDkAvg').innerHTML = '<span class="rldk-drop" aria-hidden="true"></span><b>' + avg.toFixed(1) + '</b> average oil';
   $('rlDkMix').textContent = [[mix.troop, 'troop'], [mix.spell, 'spell'], [mix.building, 'building']].map(([k, w]) => k + ' ' + w + (k === 1 ? '' : 's')).join(' · ') + ' · cheapest four ' + four + ' oil' + (air ? '' : ' · nothing hits flyers!');
@@ -289,13 +335,13 @@ function rlDeckRandom() {
   let best = null;
   for (let t = 0; t < 400; t++) {
     const out = [];
-    pick(cards.filter(c => c.type === 'spell' && c.dmg > 0), 1, out);
+    pick(cards.filter(c => c.type === 'spell' && c.dmg > 0 && c.ab !== 'gust' && c.ab !== 'quake'), 1, out);
     if (Math.random() < 0.35) pick(cards.filter(c => c.type === 'spell'), 1, out);
     if (Math.random() < 0.55) pick(cards.filter(c => c.type === 'building'), 1, out);
     pick(cards.filter(c => c.type === 'troop' && (c.tg === 'build' || c.cost >= 5)), 1, out);
     pick(cards.filter(c => c.type === 'troop'), 8 - out.length, out);
     if (out.length !== 8) continue;
-    const avg = out.reduce((a, c) => a + c.cost, 0) / 8, air = out.filter(c => c.type !== 'spell' && c.tg === 'any').length, cheap = out.filter(c => c.cost <= 2).length;
+    const avg = out.reduce((a, c) => a + c.cost, 0) / 8, air = out.filter(c => c.type !== 'spell' && (c.tg === 'any' || c.tg === 'air') && c.dmg > 0).length, cheap = out.filter(c => c.cost <= 2).length;
     best = out;
     if (avg >= 2.8 && avg <= 4.2 && air >= 2 && cheap >= 3 && out.map(c => c.id).sort().join() !== old) break;
   }
