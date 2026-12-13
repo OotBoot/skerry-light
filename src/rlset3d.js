@@ -324,7 +324,7 @@
     g.userData.noring = 1;
     return g;
   };
-  RL3_MODELS.freebooter = TR => rlPerson({ coat: 0x8a2a22, sleeve: 0x8a2a22, trou: 0x2e2a36, long: 1, trim: TR, skin: 0xd0986c, boot: 0x1a1410,
+  RL3_MODELS.freebooter = TR => rlPerson({ coat: 0x5a3060, sleeve: 0x5a3060, trou: 0x2e2a36, long: 1, trim: TR, skin: 0xd0986c, boot: 0x1a1410,
     hat: (h, s) => { rlAdd(h, gCyl(0.32 * s, 0.32 * s, 0.06 * s, 3), W(0x1a1418), [0, 0.1 * s, 0], [0, Math.PI / 6 + Math.PI, 0]); rlAdd(h, gCyl(0.14 * s, 0.16 * s, 0.13 * s, 8), W(0x1a1418), [0, 0.16 * s, 0]); rlAdd(h, gCone(0.04 * s, 0.32 * s, 5), W(TR), [-0.1 * s, 0.26 * s, -0.08 * s], [-0.5, 0, 0.6]); rlAdd(h, gBox(0.22 * s, 0.14 * s, 0.1 * s), W(0x2a1a10), [0, -0.12 * s, 0.1 * s]); },
     extra: (b, s) => { rlAdd(b, gBox(0.05 * s, 0.56 * s, 0.29 * s), W(0x2a1a10), [0, 0.7 * s, 0], [0, 0, 0.65]); rlAdd(b, gCyl(0.05 * s, 0.05 * s, 0.3 * s, 6), W(0xe8d8a8), [-0.12 * s, 0.5 * s, 0.15 * s], [0, 0, 1.3]); },
     left: (a, s) => { a.rotation.x = -1.45; rlAdd(a, gCyl(0.025, 0.03, 0.32, 6), W(0x4a4650), [0, -0.56 * s, 0.02]); rlAdd(a, gBox(0.05, 0.06, 0.14), W(0x6a4428), [0, -0.38 * s, -0.06]); },
@@ -388,7 +388,7 @@
     rlAdd(mast, gCyl(0.015, 0.015, 0.4, 4), W(0x2a2220), [0, 0.3, -1.1]); rlAdd(mast, gBox(0.02, 0.18, 0.28), W(TR), [0, 0.4, -1.26]);
     const coats = [0x3a3430, 0x4a3a2a, 0x2e3438, 0x3e2e2a];
     for (let i = 0; i < 4; i++) {
-      const sx = i % 2 ? 1 : -1, p = rlPerson({ s: 0.78, coat: coats[i], sleeve: coats[i], trou: 0x2a2826, trim: TR, skin: 0xc89878, hat: i % 2 ? hatCap(0x2a2420) : (h, s) => rlAdd(h, gSph(0.16 * s, 7), W(0x8a2a2a), [0, 0.06 * s, -0.01], null, [1, 0.72, 1]) });
+      const sx = i % 2 ? 1 : -1, p = rlPerson({ s: 0.78, coat: coats[i], sleeve: coats[i], trou: 0x2a2826, trim: TR, skin: 0xc89878, hat: i % 2 ? hatCap(0x2a2420) : (h, s) => rlAdd(h, gSph(0.16 * s, 7), W(TR), [0, 0.06 * s, -0.01], null, [1, 0.72, 1]) });
       p.position.set(sx * 0.3, 0, i < 2 ? 0.55 : -0.5);
       p.traverse(o => { if (o.name === (sx < 0 ? 'armR' : 'armL')) o.rotation.x = -2.95; if (o.name) o.name += i; });
       b.add(p); rlAdd(b, gBox(0.02, 0.14, 0.02), W(0xc8b48a), [sx * 0.09, 1.0, i < 2 ? 0.55 : -0.5]);

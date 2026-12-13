@@ -1,7 +1,8 @@
 'use strict';
 // Skerry Clash: the cards' pictures, and the card face the deck builder shows.
 //
-// Every one of the 64 cards (src/rlcards.js) has a portrait of its own, painted here in 2D canvas with paths and
+// Every one of the cards (src/rlcards.js) has a portrait of its own; the first 64 are painted here (the third set's 60
+// are in src/rlset3a.js to src/rlset3d.js, with the same tools), in 2D canvas with paths and
 // gradients and no image files: a backdrop of sky and sea tinted for its type (troops at dusk over the race, spells
 // in a violet night, buildings in lamplight amber on the rocks), then the figure, the crabs, the birds, the spell's
 // burst or the building drawn over it, lit from the upper left, with a dark edge on everything so it reads at the

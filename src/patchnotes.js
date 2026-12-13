@@ -6,6 +6,21 @@
 // Begin a line with the game it touches and a colon ("Maren's End: ...") and that part is shown in bold.
 // Write them like real patch notes: plain, short, from the player's side. Leave secrets out entirely: no Easter eggs, secret bosses, secret rewards or hidden options, not even a hint.
 var PATCH_NOTES = [
+  { v: 254, date: '2026-12-13', title: "Skerry Clash: sixty new cards", New: [
+    "Skerry Clash: 60 new cards, so there are now 124 to build a deck from: 40 troops, 11 spells and 9 buildings, each with its own painted portrait and 3D model. They are in the deck builder, the Random deck, the triple draft and the bots' decks from the start.",
+    "Skerry Clash: cheap new hands at 1 and 2 oil: Sand Hoppers, the Lamp Boy, a Tern, Cocklers, the Sea Urchin (strike it up close and it stings back), a Goose that gets angrier when hurt, Oystercatchers, the Shrimper and the Lurcher.",
+    "Skerry Clash: troops that cross their own way. The Tidewright and the Grey Seal swim the race anywhere, with no need of a causeway, and the Tinner comes up through the floor on either rock.",
+    "Skerry Clash: new fighters with tricks of their own: the Sapper (triple damage to buildings and towers), the Bellman (every third blow stuns), the Apothecary (bottles that sicken), the Garrison Guard and the Walrus (armour that takes the edge off every blow), the Flenser (rages below half health), the Duck's-Foot Gunner (four shots at once), the Coxswain (friends near him take a quarter less harm), the Whaler (hauls in what he hits), the Wrestler (throws his man back), The Bloater (bursts when he falls) and the Drowned Piper (plays the drowned up out of the water).",
+    "Skerry Clash: new flyers: the Skua, which hunts other flyers; Lamp Moths, which go only for buildings; a Murmuration of eight starlings; St Elmo's Fire; the Albatross, which mends friends under it; and the Thunderhead, a flying storm at 7 oil.",
+    "Skerry Clash: new heavyweights: the Ice Bear, the Field Gun, the Drowned Captain, the Mast Ram, The Fog-Keeper, and The Old Keel, the first 8-oil card, a great crab that walks only at towers and lets five of the drowned out when it falls.",
+    "Skerry Clash: 11 new spells: Thunderclap, Oilskins, Squall (strikes only flyers and blows them back), Wreckers' Mark (marked enemies take 40% more harm), Ground Swell (wrecks buildings), Trim the Wicks (your towers shoot faster), Dead Calm (enemy troops stand still for 3 seconds), Carcass Shot (leaves the ground burning), Spring Tide, Sheet Anchor and The Drowned Tide.",
+    "Skerry Clash: 9 new buildings: Breakwater, Sea Mine (can't be struck; the first walker to come close sets it off), Crab Pots, Muster Drum, Sick Bay, Punt Gun (fires only at flyers), Wreckers' Lights (set them on either rock and walkers turn on them), Carronade and Storm Mast.",
+  ], Changes: [
+    "Skerry Clash: the bots have eight new decks built round the new cards, and know how to use them: a Squall for a flock, a Dead Calm for a push at their door, a Sea Mine laid out in front of a Lamp Tower, a Sick Bay pitched among their hurt.",
+    "Skerry Clash: the deck builder spells out every new ability in plain words, and its flyer warning counts cards that hit only flyers.",
+    "Skerry Clash: the new cards were tuned over 22,000 bot matches so they sit inside the range of the old ones.",
+    "Lore compendium: The hands of the Race now counts all 124 and names the newcomers.",
+  ] },
   { v: 253, date: '2026-11-24', title: "The Lamp Road: six new heroes", New: [
     "The Lamp Road: six new heroes, two for each role, so there are now nine to pick from.",
     "The Lamp Road: Cable (tank), a giant from the ropewalk. Hawser Lash hits everyone in a band ahead; Bight holds up a rope net; Haul Away hooks an enemy and drags them in; Belay ropes him down to stand firm; Snatch Block ropes in every enemy near him and holds them fast.",
